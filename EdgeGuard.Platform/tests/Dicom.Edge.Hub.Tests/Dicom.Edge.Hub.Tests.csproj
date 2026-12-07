@@ -27,6 +27,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- NodePacsAssignmentReactivationTests fija dos contratos que viven en el API: el
+         mapeo del DTO del nodo (solo asignaciones activas) y la traducción de la
+         concurrencia del agregado Node a 409 en NodesController. -->
+    <ProjectReference Include="../../src/backend/Dicom.Edge.Hub.Api/Dicom.Edge.Hub.Api.csproj" />
     <ProjectReference Include="../../src/backend/Dicom.Edge.Hub.Application/Dicom.Edge.Hub.Application.csproj" />
     <ProjectReference Include="../../src/backend/Dicom.Edge.Hub.Domain/Dicom.Edge.Hub.Domain.csproj" />
     <ProjectReference Include="../../src/backend/Dicom.Edge.Hub.Infrastructure/Dicom.Edge.Hub.Infrastructure.csproj" />

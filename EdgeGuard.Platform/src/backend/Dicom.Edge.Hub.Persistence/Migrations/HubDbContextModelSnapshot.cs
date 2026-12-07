@@ -1215,8 +1215,9 @@ namespace Dicom.Edge.Hub.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_node_pacs_assignments");
 
-                    b.HasIndex("NodeId", "PacsId", "IsActive")
-                        .HasDatabaseName("ix_node_pacs_assignments_node_id_pacs_id_is_active");
+                    b.HasIndex("NodeId", "PacsId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_node_pacs_assignments_node_id_pacs_id");
 
                     b.ToTable("node_pacs_assignments", (string)null);
                 });

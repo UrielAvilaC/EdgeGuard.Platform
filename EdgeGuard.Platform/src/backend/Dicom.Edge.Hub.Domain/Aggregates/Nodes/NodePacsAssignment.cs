@@ -93,4 +93,33 @@ public sealed class NodePacsAssignment : Entity<string>
         IsActive = false;
         UpdatedAt = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// Vuelve a poner en vigor una asignación desvinculada, en lugar de crear otra fila.
+    /// </summary>
+    /// <remarks>
+    /// La conectividad es del par (nodo, PACS), no de un periodo: una fila por periodo
+    /// dejaba varias filas con el mismo <see cref="PacsId"/>, y todo consumidor que indexa
+    /// por él —el escritor del C-ECHO, la pantalla del nodo, el diálogo de asignación— se
+    /// rompía o pintaba de más. El rastro de cuándo se desvinculó y se reasignó vive en la
+    /// auditoría, no en filas muertas.
+    /// </remarks>
+    public void Reactivate(bool inheritedFromHub, int cEchoIntervalSeconds)
+    {
+        IsActive = true;
+        AssignedAt = DateTime.UtcNow;
+        InheritedFromHub = inheritedFromHub;
+        CEchoIntervalSeconds = cEchoIntervalSeconds;
+
+        // El veredicto anterior a la desvinculación ya no describe nada: el nodo dejó de
+        // sondear este destino. Conservarlo mostraría un estado inventado hasta el
+        // próximo ciclo; "sin sondear" es lo honesto.
+        LastCEchoAt = null;
+        LastCEchoSuccess = null;
+        LastCEchoLatencyMs = null;
+        LastCEchoError = null;
+        LastCEchoErrorReason = null;
+
+        UpdatedAt = DateTime.UtcNow;
+    }
 }

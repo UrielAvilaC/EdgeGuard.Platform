@@ -39,14 +39,25 @@ public static class NodeMappingProfile
         ErrorsLast24Hours = entity.ErrorsLast24Hours,
         CreatedAt = entity.CreatedAt,
         UpdatedAt = entity.UpdatedAt,
-        PacsAssignments = entity.PacsAssignments.Select(a => a.ToDto()).ToList()
+        // Solo las vigentes: las desvinculadas se pintaban como filas "Inactivo" con el
+        // nombre y el C-ECHO del PACS vivo, y parecían duplicados. Su rastro está en la
+        // auditoría.
+        PacsAssignments = entity.GetActivePacsAssignments().Select(a => a.ToDto()).ToList()
     };
 
     public static NodePacsAssignmentDto ToDto(this NodePacsAssignment entity) => new()
     {
+        Id = entity.Id,
         PacsId = entity.PacsId,
         IsActive = entity.IsActive,
-        InheritedFromHub = entity.InheritedFromHub
+        InheritedFromHub = entity.InheritedFromHub,
+        AssignedAt = entity.AssignedAt,
+        CEchoIntervalSeconds = entity.CEchoIntervalSeconds,
+        LastCEchoAt = entity.LastCEchoAt,
+        LastCEchoSuccess = entity.LastCEchoSuccess,
+        LastCEchoLatencyMs = entity.LastCEchoLatencyMs,
+        LastCEchoError = entity.LastCEchoError,
+        LastCEchoErrorReason = entity.LastCEchoErrorReason
     };
 
     public static Node ToEntity(this CreateNodeRequest dto) =>

@@ -20,6 +20,9 @@ public class NodePacsAssignmentConfiguration : IEntityTypeConfiguration<NodePacs
         builder.Property(a => a.LastCEchoError).HasMaxLength(512);
         builder.Property(a => a.LastCEchoErrorReason).HasMaxLength(128);
 
-        builder.HasIndex(a => new { a.NodeId, a.PacsId, a.IsActive });
+        // Una fila por par (nodo, PACS) durante toda su vida: desvincular la desactiva y
+        // reasignar la reactiva (ADR-002). El índice único lo garantiza aunque algún camino
+        // futuro inserte sin pasar por el agregado Node.
+        builder.HasIndex(a => new { a.NodeId, a.PacsId }).IsUnique();
     }
 }

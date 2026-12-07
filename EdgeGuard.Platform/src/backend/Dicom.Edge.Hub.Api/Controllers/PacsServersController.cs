@@ -1,6 +1,7 @@
 using Dicom.Edge.Common.Filters;
 using Dicom.Edge.Common.Pagination;
 using Dicom.Edge.Contracts.Hub;
+using Dicom.Edge.Hub.Api.Extensions;
 using Dicom.Edge.Hub.Api.Mapping;
 using Dicom.Edge.Hub.Application.PacsServers;
 using Dicom.Edge.Hub.Domain.Aggregates.Pacs;
@@ -90,7 +91,7 @@ public class PacsServersController : ControllerBase
     [Authorize(Policy = Policies.EditConfiguration)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var found = await _pacsService.DeleteAsync(id, ct);
+        var found = await _pacsService.DeleteAsync(id, this.CurrentAuditActor(), ct);
         return found ? NoContent() : NotFound();
     }
 }

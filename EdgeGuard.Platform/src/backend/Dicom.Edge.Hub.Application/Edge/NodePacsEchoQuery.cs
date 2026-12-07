@@ -47,7 +47,9 @@ public sealed class NodePacsEchoQuery(
 
         // Sólo las asignaciones con un sondeo registrado. Una recién creada todavía no
         // tiene veredicto, y publicarla como fallo sería inventarse un resultado.
-        var sondeadas = node.PacsAssignments
+        // Solo las vigentes: una desvinculada conserva su último veredicto, pero ya no es
+        // un destino del nodo y nadie la vuelve a sondear.
+        var sondeadas = node.GetActivePacsAssignments()
             .Where(a => a.LastCEchoAt is not null && a.LastCEchoSuccess is not null)
             .ToList();
 

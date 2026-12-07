@@ -31,6 +31,10 @@ public enum AuditEventType
     NodeConfigAcknowledged,
     NodeConfigPushFailed,
 
+    // Se guarda como texto (HubAuditLogConfiguration), así que agregar un valor no
+    // necesita migración.
+    NodePacsAssignmentChanged,
+
     // Identity & Security
     LoginSuccess,
     LoginFailed,

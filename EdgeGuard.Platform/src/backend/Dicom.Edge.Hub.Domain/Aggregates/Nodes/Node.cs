@@ -208,28 +208,108 @@ public sealed class Node : AggregateRoot<string>, ISoftDeletable
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void AssignPacs(string pacsId, bool inheritedFromHub = false, int cEchoIntervalSeconds = 300)
+    /// <summary>
+    /// Asigna el PACS al nodo. Si ya hubo una asignación de ese PACS, la reactiva en lugar
+    /// de crear otra fila; si ya está activa, no hace nada.
+    /// </summary>
+    /// <returns>Qué cambió, para que la aplicación audite y empuje solo cambios reales.</returns>
+    public PacsAssignmentChange AssignPacs(string pacsId, bool inheritedFromHub = false, int cEchoIntervalSeconds = 300)
     {
-        if (_pacsAssignments.Any(a => a.PacsId == pacsId && a.IsActive))
-            return;
+        // Las versiones anteriores creaban una fila por cada reasignación, así que en una
+        // instalación actualizada puede haber varias del mismo PACS. Se prefiere la activa
+        // y, si no hay, la más reciente; las demás quedan inactivas e invisibles.
+        var existente = FindLatestPacsAssignment(pacsId);
 
-        var assignment = NodePacsAssignment.Create(Id, pacsId, inheritedFromHub, cEchoIntervalSeconds);
-        _pacsAssignments.Add(assignment);
+        if (existente is { IsActive: true })
+            return PacsAssignmentChange.None;
+
+        PacsAssignmentChange cambio;
+        if (existente is not null)
+        {
+            existente.Reactivate(inheritedFromHub, cEchoIntervalSeconds);
+            cambio = PacsAssignmentChange.Reactivated;
+        }
+        else
+        {
+            _pacsAssignments.Add(NodePacsAssignment.Create(Id, pacsId, inheritedFromHub, cEchoIntervalSeconds));
+            cambio = PacsAssignmentChange.Created;
+        }
+
         UpdatedAt = DateTime.UtcNow;
-
         AddDomainEvent(new PacsAssignedToNodeEvent(Id, pacsId, inheritedFromHub));
+        return cambio;
     }
 
-    public void UnassignPacs(string pacsId)
+    /// <summary>Desvincula el PACS del nodo. Devuelve <c>false</c> si no estaba asignado.</summary>
+    public bool UnassignPacs(string pacsId)
     {
-        var assignment = _pacsAssignments.FirstOrDefault(a => a.PacsId == pacsId && a.IsActive);
-        if (assignment is null) return;
+        var activas = _pacsAssignments.Where(a => a.PacsId == pacsId && a.IsActive).ToList();
+        if (activas.Count == 0) return false;
 
-        assignment.Deactivate();
+        foreach (var assignment in activas)
+            assignment.Deactivate();
+
         UpdatedAt = DateTime.UtcNow;
-
         AddDomainEvent(new PacsUnassignedFromNodeEvent(Id, pacsId));
+        return true;
     }
+
+    /// <summary>
+    /// Deja como asignados manualmente exactamente los PACS de <paramref name="desired"/>:
+    /// desvincula los que sobran y asigna o reactiva los que faltan, todo sobre una sola
+    /// carga del agregado.
+    /// </summary>
+    /// <remarks>
+    /// Existe para el diálogo de asignación. Mandar un PUT o un DELETE por PACS en paralelo
+    /// hacía que cada petición guardara este mismo nodo; el token de concurrencia de
+    /// <see cref="UpdatedAt"/> tumbaba todas menos una y el cambio quedaba a medias. Las
+    /// asignaciones heredadas del Hub no se tocan: el diálogo no las gobierna.
+    /// </remarks>
+    public IReadOnlyList<PacsAssignmentChangeRecord> SyncPacs(IReadOnlyCollection<PacsAssignmentTarget> desired)
+    {
+        var deseados = desired
+            .GroupBy(d => d.PacsId)
+            .ToDictionary(g => g.Key, g => g.Last());
+        var cambios = new List<PacsAssignmentChangeRecord>();
+
+        var sobrantes = GetActivePacsAssignments()
+            .Where(a => !a.InheritedFromHub && !deseados.ContainsKey(a.PacsId))
+            .Select(a => a.PacsId)
+            .Distinct()
+            .ToList();
+
+        foreach (var pacsId in sobrantes)
+        {
+            if (UnassignPacs(pacsId))
+                cambios.Add(new PacsAssignmentChangeRecord(pacsId, PacsAssignmentChange.Deactivated));
+        }
+
+        foreach (var objetivo in deseados.Values)
+        {
+            var cambio = AssignPacs(objetivo.PacsId, inheritedFromHub: false, objetivo.CEchoIntervalSeconds);
+            if (cambio != PacsAssignmentChange.None)
+                cambios.Add(new PacsAssignmentChangeRecord(objetivo.PacsId, cambio));
+        }
+
+        return cambios;
+    }
+
+    /// <summary>Asignaciones vigentes. Las inactivas son historia y no se muestran.</summary>
+    // Método y no propiedad: EF descubre como navegación toda propiedad de colección
+    // pública, y esta no es una relación sino un filtro sobre PacsAssignments.
+    public IEnumerable<NodePacsAssignment> GetActivePacsAssignments() => _pacsAssignments.Where(a => a.IsActive);
+
+    /// <summary>
+    /// La asignación más reciente de un PACS: la activa si la hay y, si no, la última que
+    /// se desactivó. Con datos de versiones anteriores puede haber varias filas del mismo
+    /// PACS; esta es la que cuenta.
+    /// </summary>
+    public NodePacsAssignment? FindLatestPacsAssignment(string pacsId) =>
+        _pacsAssignments
+            .Where(a => a.PacsId == pacsId)
+            .OrderByDescending(a => a.IsActive)
+            .ThenByDescending(a => a.AssignedAt)
+            .FirstOrDefault();
 
     public void UpdateConfiguration(
         string? location = null,

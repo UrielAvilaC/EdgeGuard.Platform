@@ -36,11 +36,27 @@ public interface INodeService
     Task<bool> DeleteAsync(string id, CancellationToken ct = default);
 
     /// <summary>
-    /// Assigns a PACS server to a node. Returns false if node or PACS was not found.
-    /// Idempotent: if the assignment already exists and is active, it returns true.
+    /// Asigna un PACS al nodo, reactivando la asignación anterior si la hubo. Idempotente:
+    /// si ya está activa devuelve <see cref="PacsAssignmentOutcome.Ok"/> sin auditar ni empujar.
     /// </summary>
-    Task<bool> AssignPacsAsync(string nodeId, string pacsId, AssignPacsRequest request, CancellationToken ct = default);
+    /// <remarks>
+    /// Una escritura concurrente sobre el mismo nodo hace que el guardado lance la
+    /// excepción de concurrencia del proveedor; el controlador la traduce a 409.
+    /// </remarks>
+    Task<PacsAssignmentOutcome> AssignPacsAsync(
+        string nodeId, string pacsId, AssignPacsRequest request, AuditActor actor, CancellationToken ct = default);
 
-    /// <summary>Removes the active assignment of a PACS server from a node. Returns false if not found.</summary>
-    Task<bool> UnassignPacsAsync(string nodeId, string pacsId, CancellationToken ct = default);
+    /// <summary>
+    /// Desvincula un PACS del nodo. <see cref="PacsAssignmentOutcome.InvalidPacs"/> si no
+    /// estaba asignado.
+    /// </summary>
+    Task<PacsAssignmentOutcome> UnassignPacsAsync(
+        string nodeId, string pacsId, AuditActor actor, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deja asignados manualmente exactamente los PACS pedidos, en una sola transacción y
+    /// con un solo push al nodo. Si algún PACS no existe, no aplica nada.
+    /// </summary>
+    Task<PacsAssignmentOutcome> SyncPacsAsync(
+        string nodeId, SyncNodePacsRequest request, AuditActor actor, CancellationToken ct = default);
 }

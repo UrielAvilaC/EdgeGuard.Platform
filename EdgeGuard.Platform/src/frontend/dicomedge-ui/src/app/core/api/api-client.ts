@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -7,6 +7,8 @@ import { ENVIRONMENT } from '../config/environment.config';
 type HttpOptions = {
   params?: Record<string, string | number | boolean | undefined | null>;
   headers?: Record<string, string>;
+  /** Por ahora solo lo honra put(): p. ej. skipErrorToast() cuando quien llama explica el fallo. */
+  context?: HttpContext;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +34,7 @@ export class ApiClient {
     return this.http.put<T>(this.url(path), body ?? null, {
       params: this.buildParams(options?.params),
       headers: options?.headers,
+      context: options?.context,
     });
   }
 

@@ -113,7 +113,7 @@
                 />
               } @else {
                 <ul class="space-y-3" role="list" aria-label="PACS asignados">
-                  @for (pa of n.pacsAssignments; track pa.pacsId) {
+                  @for (pa of n.pacsAssignments; track pa.id) {
                     @let pacs = pacsMap().get(pa.pacsId);
                     @let echo = echoMap().get((pacs?.aeTitle ?? '').toLowerCase());
 
@@ -130,7 +130,7 @@
                         <!-- Server info -->
                         <div class="flex-1 min-w-0">
                           <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
-                            {{ pacs?.name ?? pa.pacsId }}
+                            {{ pacs?.name ?? 'PACS eliminado' }}
                           </p>
                           <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">
                             {{ pacs?.aeTitle ?? '' }}
@@ -196,7 +196,7 @@
                             <ui-icon-button
                               [icon]="faTrash"
                               tooltip="Desvincular PACS"
-                              [ariaLabel]="'Desvincular ' + (pacs?.name ?? pa.pacsId)"
+                              [ariaLabel]="'Desvincular ' + (pacs?.name ?? 'PACS eliminado')"
                               (clicked)="confirmUnassignPacs(pa.pacsId)"
                             />
                           }
@@ -204,10 +204,12 @@
                       </div>
 
                       <!-- Error detail strip (only shown when failed + has message) -->
-                      @if (echo && !echo.success && echo.error) {
+                      <!-- El reporte vivo gana; sin él (Hub recién reiniciado) se usa lo persistido en la asignación. -->
+                      @let echoError = echo ? (echo.success ? null : echo.error) : (pa.lastCEchoSuccess === false ? pa.lastCEchoError : null);
+                      @if (echoError) {
                         <div class="px-3 py-2 bg-red-50 dark:bg-red-900/20 border-t border-red-100 dark:border-red-800/40 flex items-start gap-2">
                           <fa-icon [icon]="faExclamationTriangle" class="text-xs text-red-400 mt-0.5 shrink-0" />
-                          <p class="text-xs text-red-700 dark:text-red-300 break-all">{{ echo.error }}</p>
+                          <p class="text-xs text-red-700 dark:text-red-300 break-all">{{ echoError }}</p>
                         </div>
                       }
                     </li>

@@ -307,6 +307,25 @@ public sealed class AssignPacsRequest
     public int CEchoIntervalSeconds { get; init; } = 300;
 }
 
+/// <summary>
+/// Conjunto completo de PACS asignados manualmente que debe quedar en el nodo. Lo que no
+/// esté aquí se desvincula; las asignaciones heredadas del Hub no se tocan.
+/// </summary>
+public sealed class SyncNodePacsRequest
+{
+    [Required]
+    public required IReadOnlyList<SyncNodePacsItem> Assignments { get; init; }
+}
+
+public sealed class SyncNodePacsItem
+{
+    [Required, StringLength(50, MinimumLength = 1)]
+    public required string PacsId { get; init; }
+
+    [Range(5, 86400)]
+    public int CEchoIntervalSeconds { get; init; } = 300;
+}
+
 // ── Routing Rules ────────────────────────────────────────────────────────────
 
 public sealed class CreateRoutingRuleRequest
