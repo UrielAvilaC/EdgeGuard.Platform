@@ -40,7 +40,9 @@ public sealed class StudyInfrastructureService(
         bool? pacsReachable = null;
         DateTime? pacsLastEchoAt = null;
 
-        var assignment = node?.PacsAssignments
+        // La asignación vigente del destino; con datos de versiones anteriores puede haber
+        // filas históricas del mismo PACS, y su veredicto ya no describe nada.
+        var assignment = node?.GetActivePacsAssignments()
             .FirstOrDefault(a => a.PacsId == study.TargetPacsId);
 
         if (assignment?.LastCEchoAt is not null)

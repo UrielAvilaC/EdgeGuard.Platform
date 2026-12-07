@@ -727,7 +727,16 @@ El instalador lee `installed.json` del directorio de instalación:
 
 1. **Ventana de cambio requerida.** El paso 05 detiene el app pool y espera hasta
    30 s a que `w3wp` libere los DLL. Hay interrupción de servicio.
-2. Confirme que existe un respaldo reciente de la base de datos (DBA).
+2. **Respalde la base de datos justo antes de actualizar** (DBA), con el procedimiento
+   *Manual on-demand backup* de [`backup-recovery.md`](backup-recovery.md), y anote la
+   ruta del archivo. Es obligatorio: algunas versiones depuran datos al arrancar y ese
+   respaldo es la única forma de recuperarlos.
+
+   > **1.4.3 en adelante** ([ADR-002](../03-architecture/adr/ADR-002-unicidad-de-la-asignacion-nodo-pacs.md)):
+   > en el primer arranque, el Hub elimina las asignaciones nodo–PACS duplicadas que
+   > dejaron versiones anteriores. Conserva una por par y crea un índice que impide
+   > volver a duplicarlas. No toca nodos, PACS, estudios ni auditoría, pero las filas
+   > eliminadas solo se recuperan desde este respaldo.
 3. Deposite el nuevo `.zip` y actualice `checksums.sha256` en `data\`.
 4. Retire el `.zip` de la versión anterior, o use `-PackagePath` explícito, para
    no depender de la selección por versión mayor.
@@ -786,6 +795,11 @@ Start-WebAppPool -Name EdgeGuardHub
 > arrancar y no deshace esos cambios. Volver a una versión anterior de la aplicación sobre una
 > base ya actualizada puede no ser compatible. Coordine con el DBA antes de
 > revertir una actualización que incluyó cambios en la base.
+>
+> **Caso concreto: volver de 1.4.3 a 1.4.2.** Los binarios de 1.4.2 crean una fila
+> nueva al reasignar un PACS, y el índice único de la 1.4.3 la rechaza: reasignar
+> respondería con error. Para revertir, restaure **también** la base del respaldo del
+> paso 2 de §9.3, no solo los binarios.
 
 ### 10.3 Desinstalación
 

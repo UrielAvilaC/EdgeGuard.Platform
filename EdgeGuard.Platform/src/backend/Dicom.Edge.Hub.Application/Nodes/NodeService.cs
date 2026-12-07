@@ -1,5 +1,6 @@
 using Dicom.Edge.Abstractions.Persistence;
 using Dicom.Edge.Contracts.Hub;
+using Dicom.Edge.Hub.Domain.Aggregates.Audit;
 using Dicom.Edge.Hub.Domain.Aggregates.Nodes;
 using Dicom.Edge.Hub.Domain.Aggregates.Pacs;
 using Dicom.Edge.Hub.Domain.ValueObjects;
@@ -23,6 +24,7 @@ public sealed class NodeService(
     IOptions<NodePushOptions> pushOptions,
     IServiceScopeFactory scopeFactory,
     IUnitOfWork unitOfWork,
+    IHubAuditLogRepository auditRepository,
     ILogger<NodeService> logger) : INodeService
 {
     public async Task<Node> CreateAsync(CreateNodeRequest request, CancellationToken ct = default)
@@ -131,76 +133,115 @@ public sealed class NodeService(
         return true;
     }
 
-    public async Task<bool> AssignPacsAsync(
-        string nodeId, string pacsId, AssignPacsRequest request, CancellationToken ct = default)
+    public async Task<PacsAssignmentOutcome> AssignPacsAsync(
+        string nodeId, string pacsId, AssignPacsRequest request, AuditActor actor, CancellationToken ct = default)
     {
         var node = await nodeRepository.GetWithPacsAssignmentsAsync(nodeId, ct);
-        if (node is null) return false;
+        if (node is null) return PacsAssignmentOutcome.NodeNotFound;
 
         var pacs = await pacsRepository.GetByIdAsync(pacsId, ct);
-        if (pacs is null) return false;
+        if (pacs is null) return PacsAssignmentOutcome.InvalidPacs;
 
-        node.AssignPacs(pacsId, inheritedFromHub: false, request.CEchoIntervalSeconds);
+        var cambio = node.AssignPacs(pacsId, inheritedFromHub: false, request.CEchoIntervalSeconds);
+
+        // Asignar algo ya asignado es idempotente: sin cambio no hay auditoría ni push.
+        if (cambio == PacsAssignmentChange.None) return PacsAssignmentOutcome.Ok;
+
+        await AuditAsync(node, [new PacsAssignmentChangeRecord(pacsId, cambio)], [pacs], actor, ct);
         await nodeRepository.UpdateAsync(node, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
-        logger.LogInformation("PACS {PacsId} assigned to node {NodeId}", pacsId, nodeId);
-
-        // Push config (settings) + PACS destinations. P1-1: when async push is
-        // enabled (default), enqueue so the dispatcher handles it off the request
-        // path and reports status via SignalR; otherwise fall back to the legacy
-        // fire-and-forget helpers.
-        if (!string.IsNullOrWhiteSpace(node.ApiEndpoint))
-        {
-            if (pushOptions.Value.Async)
-            {
-                await nodeOutbox.EnqueueAsync(nodeId, NodePushKind.Config, ct);
-                await nodeOutbox.EnqueueAsync(nodeId, NodePushKind.Pacs, ct);
-            }
-            else
-            {
-                _ = PushConfigInNewScopeAsync(nodeId);
-                _ = PushPacsInNewScopeAsync(nodeId);
-            }
-        }
-
-        return true;
+        logger.LogInformation("PACS {PacsId} {Change} on node {NodeId}", pacsId, cambio, nodeId);
+        await EnqueueAssignmentPushAsync(node, ct);
+        return PacsAssignmentOutcome.Ok;
     }
 
-    public async Task<bool> UnassignPacsAsync(
-        string nodeId, string pacsId, CancellationToken ct = default)
+    public async Task<PacsAssignmentOutcome> UnassignPacsAsync(
+        string nodeId, string pacsId, AuditActor actor, CancellationToken ct = default)
     {
         var node = await nodeRepository.GetWithPacsAssignmentsAsync(nodeId, ct);
-        if (node is null) return false;
+        if (node is null) return PacsAssignmentOutcome.NodeNotFound;
 
-        if (!node.PacsAssignments.Any(a => a.PacsId == pacsId && a.IsActive))
-            return false;
+        if (!node.UnassignPacs(pacsId)) return PacsAssignmentOutcome.InvalidPacs;
 
-        node.UnassignPacs(pacsId);
+        // El PACS puede estar eliminado: la auditoría guarda el id aunque no haya snapshot.
+        var pacs = await pacsRepository.GetByIdAsync(pacsId, ct);
+        await AuditAsync(node, [new PacsAssignmentChangeRecord(pacsId, PacsAssignmentChange.Deactivated)],
+            pacs is null ? [] : [pacs], actor, ct);
         await nodeRepository.UpdateAsync(node, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
         logger.LogInformation("PACS {PacsId} unassigned from node {NodeId}", pacsId, nodeId);
+        await EnqueueAssignmentPushAsync(node, ct);
+        return PacsAssignmentOutcome.Ok;
+    }
 
-        // Push config (settings) + PACS destinations. P1-1: when async push is
-        // enabled (default), enqueue so the dispatcher handles it off the request
-        // path and reports status via SignalR; otherwise fall back to the legacy
-        // fire-and-forget helpers.
-        if (!string.IsNullOrWhiteSpace(node.ApiEndpoint))
+    public async Task<PacsAssignmentOutcome> SyncPacsAsync(
+        string nodeId, SyncNodePacsRequest request, AuditActor actor, CancellationToken ct = default)
+    {
+        var node = await nodeRepository.GetWithPacsAssignmentsAsync(nodeId, ct);
+        if (node is null) return PacsAssignmentOutcome.NodeNotFound;
+
+        // Se valida todo antes de tocar el agregado: un PACS inexistente rechaza el
+        // guardado entero en vez de dejar el nodo a medias, que es justo lo que se corrige.
+        var catalogo = (await pacsRepository.GetAllAsync(ct)).ToDictionary(p => p.Id);
+        if (request.Assignments.Any(a => !catalogo.ContainsKey(a.PacsId)))
+            return PacsAssignmentOutcome.InvalidPacs;
+
+        var cambios = node.SyncPacs(request.Assignments
+            .Select(a => new PacsAssignmentTarget(a.PacsId, a.CEchoIntervalSeconds))
+            .ToList());
+
+        if (cambios.Count == 0) return PacsAssignmentOutcome.Ok;
+
+        await AuditAsync(node, cambios, catalogo.Values, actor, ct);
+        await nodeRepository.UpdateAsync(node, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        logger.LogInformation(
+            "PACS assignments synced on node {NodeId}: {Changes} change(s)", nodeId, cambios.Count);
+        await EnqueueAssignmentPushAsync(node, ct);
+        return PacsAssignmentOutcome.Ok;
+    }
+
+    private async Task AuditAsync(
+        Node node,
+        IEnumerable<PacsAssignmentChangeRecord> cambios,
+        IEnumerable<PacsServer> catalogo,
+        AuditActor actor,
+        CancellationToken ct)
+    {
+        var porId = catalogo.ToDictionary(p => p.Id);
+        foreach (var cambio in cambios)
         {
-            if (pushOptions.Value.Async)
-            {
-                await nodeOutbox.EnqueueAsync(nodeId, NodePushKind.Config, ct);
-                await nodeOutbox.EnqueueAsync(nodeId, NodePushKind.Pacs, ct);
-            }
-            else
-            {
-                _ = PushConfigInNewScopeAsync(nodeId);
-                _ = PushPacsInNewScopeAsync(nodeId);
-            }
-        }
+            var asignacion = node.FindLatestPacsAssignment(cambio.PacsId);
+            if (asignacion is null) continue;
 
-        return true;
+            await auditRepository.AddAsync(NodePacsAssignmentAudit.Create(
+                node.Id, asignacion, porId.GetValueOrDefault(cambio.PacsId), cambio.Change, actor), ct);
+        }
+    }
+
+    /// <summary>
+    /// Push config (settings) + PACS destinations, una sola vez por operación. P1-1: when
+    /// async push is enabled (default), enqueue so the dispatcher handles it off the request
+    /// path and reports status via SignalR; otherwise fall back to the legacy
+    /// fire-and-forget helpers.
+    /// </summary>
+    private async Task EnqueueAssignmentPushAsync(Node node, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(node.ApiEndpoint)) return;
+
+        if (pushOptions.Value.Async)
+        {
+            await nodeOutbox.EnqueueAsync(node.Id, NodePushKind.Config, ct);
+            await nodeOutbox.EnqueueAsync(node.Id, NodePushKind.Pacs, ct);
+        }
+        else
+        {
+            _ = PushConfigInNewScopeAsync(node.Id);
+            _ = PushPacsInNewScopeAsync(node.Id);
+        }
     }
 
     /// <summary>

@@ -8,18 +8,33 @@ export type NodeStatus =
   | 'Starting'
   | 'Stopping';
 
+/**
+ * Asignación vigente nodo–PACS. El Hub solo envía las activas: las desvinculadas son
+ * historia y viven en la auditoría.
+ */
 export interface NodePacsAssignment {
+  /** Id de la asignación; estable entre reasignaciones del mismo PACS. */
+  id: string;
   pacsId: string;
   isActive: boolean;
   inheritedFromHub: boolean;
   assignedAt: string;
+  cEchoIntervalSeconds: number;
+  /** Último C-ECHO persistido: respaldo cuando el Hub se reinició y aún no hay reporte vivo. */
   lastCEchoAt: string | null;
   lastCEchoSuccess: boolean | null;
-  cEchoIntervalSeconds: number;
+  lastCEchoLatencyMs: number | null;
+  lastCEchoError: string | null;
+  lastCEchoErrorReason: string | null;
 }
 
 export interface AssignPacsRequest {
   cEchoIntervalSeconds: number;
+}
+
+/** Conjunto completo de PACS asignados a mano que debe quedar en el nodo. */
+export interface SyncNodePacsRequest {
+  assignments: { pacsId: string; cEchoIntervalSeconds: number }[];
 }
 
 export interface Node {

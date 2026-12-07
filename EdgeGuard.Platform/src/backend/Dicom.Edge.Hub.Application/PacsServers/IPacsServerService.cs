@@ -1,3 +1,4 @@
+using Dicom.Edge.Hub.Application.Nodes;
 using Dicom.Edge.Contracts.Hub;
 using Dicom.Edge.Hub.Domain.Aggregates.Pacs;
 
@@ -21,5 +22,5 @@ public interface IPacsServerService
     Task<bool> DisableAsync(string id, CancellationToken ct = default);
 
     /// <summary>Deletes a PACS server. Returns false if not found.</summary>
-    Task<bool> DeleteAsync(string id, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string id, AuditActor actor, CancellationToken ct = default);
 }

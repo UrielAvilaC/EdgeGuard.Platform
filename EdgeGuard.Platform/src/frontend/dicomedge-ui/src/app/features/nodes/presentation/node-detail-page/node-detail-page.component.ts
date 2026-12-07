@@ -375,7 +375,7 @@ export default class NodeDetailPage {
     const node = this.facade.selectedNode();
     if (!node) return;
 
-    const pacsName = this.pacsMap().get(pacsId)?.name ?? pacsId;
+    const pacsName = this.pacsMap().get(pacsId)?.name ?? 'PACS eliminado';
     this.dialog
       .open(UiConfirmDialog, {
         data: {

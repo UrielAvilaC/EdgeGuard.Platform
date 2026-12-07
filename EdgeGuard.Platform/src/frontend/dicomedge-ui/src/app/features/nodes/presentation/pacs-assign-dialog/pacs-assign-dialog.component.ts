@@ -9,7 +9,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { forkJoin, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   faXmark,
   faServer,
@@ -188,16 +188,15 @@ export class PacsAssignDialog implements OnInit {
 
     this.saving.set(true);
 
-    const assignCalls = toAssign.map((r) =>
-      this.nodesApi.assignPacs(this.data.nodeId, r.server.id, {
-        cEchoIntervalSeconds: r.cEchoIntervalSeconds,
-      }),
-    );
-    const unassignCalls = toUnassign.map((r) =>
-      this.nodesApi.unassignPacs(this.data.nodeId, r.server.id),
-    );
+    // Un solo PUT con el conjunto completo, no un PUT/DELETE por PACS en paralelo: cada
+    // petición guardaba el mismo nodo y su token de concurrencia tumbaba todas menos una,
+    // así que el cambio quedaba a medias (el PACS viejo podía seguir asignado). Las
+    // heredadas del Hub no van: el servidor no las toca.
+    const assignments = this.rows()
+      .filter((r) => !r.inheritedFromHub && r.checked)
+      .map((r) => ({ pacsId: r.server.id, cEchoIntervalSeconds: r.cEchoIntervalSeconds }));
 
-    forkJoin([...assignCalls, ...unassignCalls, of(null)]).subscribe({
+    this.nodesApi.syncPacs(this.data.nodeId, { assignments }).subscribe({
       next: () => {
         this.saving.set(false);
         const msg: string[] = [];
@@ -206,8 +205,15 @@ export class PacsAssignDialog implements OnInit {
         this.toast.success(msg.join(' · '));
         this.dialogRef.close(true);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.saving.set(false);
+        if (err.status === 409) {
+          // Otro usuario (o el propio nodo) guardó el nodo mientras se editaba. Se cierra
+          // con true para que la pantalla recargue y el operador decida sobre lo vigente.
+          this.toast.warning('El nodo cambió mientras se editaba. Se recargaron sus asignaciones.');
+          this.dialogRef.close(true);
+          return;
+        }
         this.toast.error('Ocurrió un error al guardar los cambios');
       },
     });

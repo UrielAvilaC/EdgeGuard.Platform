@@ -58,11 +58,27 @@ public sealed record NodeDto
     public IReadOnlyList<NodePacsAssignmentDto> PacsAssignments { get; init; } = [];
 }
 
+/// <summary>
+/// Una asignación vigente nodo–PACS. <see cref="NodeDto.PacsAssignments"/> solo trae las
+/// activas: las desvinculadas son historia y viven en la auditoría.
+/// </summary>
 public sealed record NodePacsAssignmentDto
 {
+    /// <summary>Id de la asignación, estable entre reasignaciones del mismo PACS.</summary>
+    public required string Id { get; init; }
     public required string PacsId { get; init; }
     public bool IsActive { get; init; }
     public bool InheritedFromHub { get; init; }
+    public DateTime AssignedAt { get; init; }
+    public int CEchoIntervalSeconds { get; init; }
+
+    // Último C-ECHO persistido de este par. Es el respaldo de la pantalla cuando el Hub
+    // se reinició y el store en vivo todavía está vacío.
+    public DateTime? LastCEchoAt { get; init; }
+    public bool? LastCEchoSuccess { get; init; }
+    public double? LastCEchoLatencyMs { get; init; }
+    public string? LastCEchoError { get; init; }
+    public string? LastCEchoErrorReason { get; init; }
 }
 
 // ── Telemetry ────────────────────────────────────────────────────────────────

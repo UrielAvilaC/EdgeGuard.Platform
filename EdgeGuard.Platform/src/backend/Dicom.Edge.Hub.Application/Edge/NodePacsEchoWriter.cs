@@ -53,7 +53,13 @@ public sealed class NodePacsEchoWriter(
                 .GroupBy(p => p.AeTitle.Value, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
 
-            var asignaciones = node.PacsAssignments.ToDictionary(a => a.PacsId);
+            // Solo las vigentes, y una por PACS. Las versiones anteriores dejaban varias
+            // filas del mismo PACS (una por reasignación): con ToDictionary sobre todas, la
+            // clave repetida lanzaba y el reporte entero —también el de los demás PACS—
+            // dejaba de persistirse. Una desvinculada tampoco debe recibir veredictos.
+            var asignaciones = node.GetActivePacsAssignments()
+                .GroupBy(a => a.PacsId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.AssignedAt).First());
 
             var aplicados = 0;
             foreach (var r in request.Results)

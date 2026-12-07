@@ -1,6 +1,7 @@
 using Dicom.Edge.Common.Filters;
 using Dicom.Edge.Common.Pagination;
 using Dicom.Edge.Contracts.Hub;
+using Dicom.Edge.Hub.Api.Extensions;
 using Dicom.Edge.Hub.Api.Mapping;
 using Dicom.Edge.Hub.Application.Edge;
 using Dicom.Edge.Hub.Application.Nodes;
@@ -10,6 +11,7 @@ using Dicom.Edge.Security.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 namespace Dicom.Edge.Hub.Api.Controllers;
 
 [ApiController]
@@ -124,23 +126,55 @@ public class NodesController : ControllerBase
 
     // ── PACS Assignments ──────────────────────────────────────────────────────
 
+    /// <summary>PUT /api/nodes/{id}/pacs — Deja asignados exactamente los PACS pedidos.</summary>
+    /// <remarks>
+    /// Es lo que usa el diálogo de asignación: todos los cambios en una transacción. Las
+    /// asignaciones heredadas del Hub no se tocan.
+    /// </remarks>
+    [HttpPut("{id}/pacs")]
+    [Authorize(Policy = Policies.ManageEdgeNodes)]
+    public Task<IActionResult> SyncPacs(string id, [FromBody] SyncNodePacsRequest request, CancellationToken ct) =>
+        HandleAssignmentAsync(() => _nodeService.SyncPacsAsync(id, request, this.CurrentAuditActor(), ct));
+
     /// <summary>PUT /api/nodes/{id}/pacs/{pacsId} — Assigns a PACS server to a node.</summary>
     [HttpPut("{id}/pacs/{pacsId}")]
     [Authorize(Policy = Policies.ManageEdgeNodes)]
-    public async Task<IActionResult> AssignPacs(
-        string id, string pacsId, [FromBody] AssignPacsRequest request, CancellationToken ct)
-    {
-        var found = await _nodeService.AssignPacsAsync(id, pacsId, request, ct);
-        return found ? NoContent() : NotFound();
-    }
+    public Task<IActionResult> AssignPacs(
+        string id, string pacsId, [FromBody] AssignPacsRequest request, CancellationToken ct) =>
+        HandleAssignmentAsync(() => _nodeService.AssignPacsAsync(id, pacsId, request, this.CurrentAuditActor(), ct));
 
     /// <summary>DELETE /api/nodes/{id}/pacs/{pacsId} — Removes a PACS assignment from a node.</summary>
     [HttpDelete("{id}/pacs/{pacsId}")]
     [Authorize(Policy = Policies.ManageEdgeNodes)]
-    public async Task<IActionResult> UnassignPacs(string id, string pacsId, CancellationToken ct)
+    public Task<IActionResult> UnassignPacs(string id, string pacsId, CancellationToken ct) =>
+        HandleAssignmentAsync(() => _nodeService.UnassignPacsAsync(id, pacsId, this.CurrentAuditActor(), ct));
+
+    /// <summary>
+    /// Traduce el resultado de una operación de asignación a HTTP.
+    /// </summary>
+    /// <remarks>
+    /// <c>Node.UpdatedAt</c> es token de concurrencia, así que dos escrituras cruzadas sobre
+    /// el mismo nodo hacen que la segunda lance <see cref="DbUpdateConcurrencyException"/>.
+    /// Sin esta traducción salía como 500 genérico. Es un 409 porque el usuario decidió
+    /// sobre un estado que ya cambió: lo correcto es recargar y volver a decidir, no
+    /// reintentar a ciegas y pisar el cambio del otro. Se captura aquí porque la capa de
+    /// aplicación no conoce EF.
+    /// </remarks>
+    private async Task<IActionResult> HandleAssignmentAsync(Func<Task<PacsAssignmentOutcome>> operation)
     {
-        var found = await _nodeService.UnassignPacsAsync(id, pacsId, ct);
-        return found ? NoContent() : NotFound();
+        try
+        {
+            return await operation() switch
+            {
+                PacsAssignmentOutcome.Ok => NoContent(),
+                PacsAssignmentOutcome.InvalidPacs => NotFound(new { message = "El servidor PACS no existe o no está asignado." }),
+                _ => NotFound(),
+            };
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "El nodo cambió mientras se editaba. Recargue y vuelva a intentarlo." });
+        }
     }
 
     [HttpGet("count")]

@@ -55,6 +55,7 @@ export const API_ROUTES = {
     COUNT: '/nodes/count',
     ASSIGN_PACS: (nodeId: string, pacsId: string) => `/nodes/${nodeId}/pacs/${pacsId}`,
     UNASSIGN_PACS: (nodeId: string, pacsId: string) => `/nodes/${nodeId}/pacs/${pacsId}`,
+    SYNC_PACS: (nodeId: string) => `/nodes/${nodeId}/pacs`,
     TELEMETRY: (id: string) => `/nodes/${id}/telemetry`,
     PACS_ECHO: (id: string) => `/nodes/${id}/pacs-echo`,
   },

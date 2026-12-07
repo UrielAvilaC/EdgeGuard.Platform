@@ -1,6 +1,8 @@
 using Dicom.Edge.Abstractions.Persistence;
 using Dicom.Edge.Contracts.Hub;
 using Dicom.Edge.Hub.Application.NodeConfiguration;
+using Dicom.Edge.Hub.Application.Nodes;
+using Dicom.Edge.Hub.Domain.Aggregates.Audit;
 using Dicom.Edge.Hub.Domain.Aggregates.Nodes;
 using Dicom.Edge.Hub.Domain.Aggregates.Pacs;
 using Dicom.Edge.Hub.Domain.ValueObjects;
@@ -22,6 +24,7 @@ public sealed class PacsServerService(
     IOptions<NodePushOptions> pushOptions,
     IServiceScopeFactory scopeFactory,
     IUnitOfWork unitOfWork,
+    IHubAuditLogRepository auditRepository,
     ILogger<PacsServerService> logger) : IPacsServerService
 {
     public async Task<PacsServer> CreateAsync(CreatePacsServerRequest request, CancellationToken ct = default)
@@ -92,7 +95,7 @@ public sealed class PacsServerService(
         return true;
     }
 
-    public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(string id, AuditActor actor, CancellationToken ct = default)
     {
         var pacs = await pacsRepository.GetByIdAsync(id, ct);
         if (pacs is null) return false;
@@ -101,7 +104,7 @@ public sealed class PacsServerService(
         // Con el borrado físico anterior quedaban apuntando a una fila inexistente; ahora
         // apuntarían a una invisible, que en la práctica es igual de roto. Se desasigna
         // explícitamente antes de retirar el PACS.
-        var desasignados = await UnassignFromAllNodesAsync(id, ct);
+        var desasignados = await UnassignFromAllNodesAsync(pacs, actor, ct);
 
         await pacsRepository.DeleteAsync(id, ct);
         await unitOfWork.SaveChangesAsync(ct);
@@ -115,8 +118,9 @@ public sealed class PacsServerService(
     /// <summary>
     /// Retira el PACS de todos los nodos que lo tuvieran asignado. Devuelve cuántos.
     /// </summary>
-    private async Task<int> UnassignFromAllNodesAsync(string pacsId, CancellationToken ct)
+    private async Task<int> UnassignFromAllNodesAsync(PacsServer pacs, AuditActor actor, CancellationToken ct)
     {
+        var pacsId = pacs.Id;
         var nodos = await nodeRepository.GetAllForUpdateAsync(ct);
         var afectados = 0;
 
@@ -127,6 +131,13 @@ public sealed class PacsServerService(
             if (!conAsignaciones.PacsAssignments.Any(a => a.PacsId == pacsId && a.IsActive)) continue;
 
             conAsignaciones.UnassignPacs(pacsId);
+
+            // Mismo registro que una desvinculación manual, con el motivo: sin él, la
+            // asignación desaparecería de la pantalla del nodo sin dejar rastro de por qué.
+            var asignacion = conAsignaciones.FindLatestPacsAssignment(pacsId)!;
+            await auditRepository.AddAsync(NodePacsAssignmentAudit.Create(
+                conAsignaciones.Id, asignacion, pacs, PacsAssignmentChange.Deactivated, actor,
+                reason: "PACS eliminado"), ct);
             await nodeRepository.UpdateAsync(conAsignaciones, ct);
             afectados++;
         }

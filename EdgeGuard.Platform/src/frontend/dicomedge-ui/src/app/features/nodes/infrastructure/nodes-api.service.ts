@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { API_ROUTES } from '../../../core/api/api-routes';
 import { PagedResult } from '../../../shared/models/pagination.model';
-import { AssignPacsRequest, Node, NodeFilter, CreateNodeRequest, UpdateNodeRequest, NodeTelemetry, NodePacsCEchoStatus } from '../models/node.models';
+import { skipErrorToast } from '../../../core/api/http-context.tokens';
+import { AssignPacsRequest, SyncNodePacsRequest, Node, NodeFilter, CreateNodeRequest, UpdateNodeRequest, NodeTelemetry, NodePacsCEchoStatus } from '../models/node.models';
 
 @Injectable({ providedIn: 'root' })
 export class NodesApiService {
@@ -59,6 +60,15 @@ export class NodesApiService {
 
   assignPacs(nodeId: string, pacsId: string, request: AssignPacsRequest): Observable<void> {
     return this.api.put<void>(API_ROUTES.NODES.ASSIGN_PACS(nodeId, pacsId), request);
+  }
+
+  /**
+   * Aplica todos los cambios del diálogo de asignación en una sola transacción. El
+   * diálogo explica el 409 (el nodo cambió mientras se editaba), así que se silencia el
+   * toast genérico.
+   */
+  syncPacs(nodeId: string, request: SyncNodePacsRequest): Observable<void> {
+    return this.api.put<void>(API_ROUTES.NODES.SYNC_PACS(nodeId), request, { context: skipErrorToast() });
   }
 
   unassignPacs(nodeId: string, pacsId: string): Observable<void> {
