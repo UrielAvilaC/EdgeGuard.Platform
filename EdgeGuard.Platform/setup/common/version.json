@@ -1,23 +1,25 @@
 {
-    "version":  "1.4.2",
-    "commit":  "8079cae0dc768b41798ccba4e66cde7721d21810",
+    "version":  "1.5.0",
+    "commit":  "0dc2691ef54cb1fdbfc8565b78878c3e1fa07cff",
     "arbolLimpio":  true,
-    "sellado":  "2026-10-16T20:30:40.4587915-06:00",
+    "sellado":  "2026-12-09T21:49:39.5813078-06:00",
     "maquina":  "DESKTOP-KE049CN",
     "paquetes":  {
                      "Node":  {
-                                  "zip":  "edgeguard-node-1.4.2.zip",
+                                  "zip":  "edgeguard-node-1.5.0.zip",
                                   "hashes":  {
                                                  "edgeguard-node-1.4.1.zip":  "61C10964833B248FA816623FD96759012440C73908B473BA36A6A2EBD09F33E9",
-                                                 "edgeguard-node-1.4.2.zip":  "762438EE47D8C59977BF2FF09DB2A86B11D69385B852C772305FFF2E17B6CA2F"
+                                                 "edgeguard-node-1.4.2.zip":  "762438EE47D8C59977BF2FF09DB2A86B11D69385B852C772305FFF2E17B6CA2F",
+                                                 "edgeguard-node-1.5.0.zip":  "858333309ABED3CB201AD920C5A23D6B78BB85E612DC66EE00F5160B7B63F887"
                                              }
                               },
                      "Hub":  {
-                                 "zip":  "edgeguard-hub-1.4.2.zip",
+                                 "zip":  "edgeguard-hub-1.5.0.zip",
                                  "hashes":  {
                                                 "dotnet-hosting-10.0.11-win.exe":  "BE37354242659A50ED036ACE7049095B2B1DA91A3437EE64A17F1EF83695D171",
                                                 "edgeguard-hub-1.4.1.zip":  "CEC0A47954188EF0A8C96CDD022283ABCEE0754CF67283FAB4C2A748B163C67F",
-                                                "edgeguard-hub-1.4.2.zip":  "913EB456FBD81680F4FFC266E2F4DE1E1E52A21F13F70C3713710E31606C0F26"
+                                                "edgeguard-hub-1.4.2.zip":  "913EB456FBD81680F4FFC266E2F4DE1E1E52A21F13F70C3713710E31606C0F26",
+                                                "edgeguard-hub-1.5.0.zip":  "2F162D4164D9421EA7F7D4F8041FDFAD5A7FC2789D3C0E237010303B2C5FB2EB"
                                             }
                              }
                  }
