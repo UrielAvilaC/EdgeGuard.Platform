@@ -32,6 +32,39 @@ All notable changes to EdgeGuard Platform are documented here. This file follows
 
 ---
 
+## v1.5.0 — 2026-12-09
+
+> **Antes de actualizar el Hub: respaldo completo de la base.** La migración de esta
+> versión borra filas duplicadas y es irreversible (ver *migrations*). Volver a la 1.4.2
+> exige restaurar ese respaldo; el `Down` de la migración no recupera las filas.
+
+Solo cambia el Hub (API y SPA). El nodo se vuelve a sellar con el mismo número porque la
+versión es única para la plataforma, pero no tiene cambios funcionales respecto a la 1.4.2.
+
+### fixed
+- **Reasignar un PACS a un nodo duplicaba la asignación** — Desvincular y volver a asignar
+  creaba una fila nueva por ciclo en lugar de reactivar la existente, y el diálogo
+  «Gestionar» enviaba una petición por PACS en paralelo, de modo que el control de
+  concurrencia del nodo rechazaba todas menos una y un cambio mixto quedaba a medias. Ahora
+  se reactiva la fila del par y el diálogo envía el conjunto completo en una sola petición.
+  Ver [ADR-002](../03-architecture/adr/ADR-002-unicidad-de-la-asignacion-nodo-pacs.md).
+
+### feat
+- **`PUT /api/nodes/{id}/pacs`** — Sincroniza en una sola petición el conjunto completo de
+  PACS asignados a un nodo. Responde `409` ante un conflicto de concurrencia. Los endpoints
+  anteriores por PACS se conservan.
+- **Auditoría de cambios de asignación nodo–PACS** — Cada alta, baja o reactivación queda
+  registrada en la auditoría del Hub.
+
+### migrations
+- Hub (`HubDbContext`): `UniqueNodePacsAssignmentPair` — Consolida los duplicados heredados
+  de `node_pacs_assignments` (por cada par nodo–PACS conserva la activa o, sin activas, la
+  más reciente) y crea el índice único `ix_node_pacs_assignments_node_id_pacs_id`. Un par con
+  una sola fila no se toca. **Irreversible.** La consolidación se verificó a mano en
+  PostgreSQL; las pruebas automatizadas usan SQLite, que no ejecuta `DELETE … USING`.
+
+---
+
 ## v1.0.0 — 2026-05-16
 
 ### feat
