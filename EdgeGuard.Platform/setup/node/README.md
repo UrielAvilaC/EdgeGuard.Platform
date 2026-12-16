@@ -1,5 +1,17 @@
 # Instalador del Nodo EdgeGuard
 
+## Empiece aquí
+
+1. **Orden de instalación:** primero la base de datos del Hub, después el Hub y
+   al final los nodos. **Este paquete va al final:** necesita un Hub ya
+   instalado y accesible desde la sede.
+2. Abra **`manuales\Nodo-1-Instalacion.pdf`** y siga sus pasos en orden. Es la
+   guía completa; este archivo es solo la referencia técnica del instalador.
+3. Después de instalar, deje en la sede `manuales\Nodo-2-Operacion-y-soporte.pdf`
+   y la `manuales\Nodo-3-Tarjeta-de-diagnostico.pdf` impresa junto al servidor.
+
+---
+
 Instala el nodo como servicio de Windows en el servidor de una sede. Despliega un
 paquete ya compilado, registra el servicio, escribe su configuración, abre los
 puertos y verifica que arranque y se registre con el Hub.
@@ -17,7 +29,7 @@ el servicio de Windows.
 | Requisito | Detalle |
 |---|---|
 | **Permisos** | Sesión de PowerShell **como Administrador**. Registra un servicio y abre puertos. |
-| **Paquete** | Un `edgeguard-node-<versión>.zip` y su `checksums.sha256` en `data\`. Los genera `setup\common\Seal-Version.ps1 -Target Node`. |
+| **Paquete** | Un `edgeguard-node-<versión>.zip` y su `checksums.sha256` en `data\`. En el paquete de entrega ya vienen; en el repositorio los genera `setup\common\Seal-Version.ps1 -Target Node`. |
 | **Configuración** | Copia `node-install.example.psd1` como `node-install.psd1` y rellénalo. |
 | **Hub** | Debe estar en marcha y accesible desde el servidor, salvo que uses `-SkipHubCheck`. |
 
