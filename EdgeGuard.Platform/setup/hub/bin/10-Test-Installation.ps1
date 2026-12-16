@@ -238,6 +238,38 @@ function Test-DataProtectionPersisted {
 
 <#
 .SYNOPSIS
+    Confirma que el módulo WebDAV de IIS no atiende el sitio del Hub.
+.DESCRIPTION
+    En un servidor con la característica WebDAV Publishing, el módulo WebDAV se
+    queda con PUT y DELETE y responde 405 antes de que la petición llegue a la
+    API: la consola falla en todo lo que usa esos verbos (asignar PACS a un nodo,
+    editar o deshabilitar servidores) y el Hub no registra nada. El web.config del
+    paquete lo quita solo en este sitio; aquí se comprueba que la configuración
+    EFECTIVA de IIS lo refleje, porque un web.config reemplazado a mano o una
+    sección bloqueada a nivel de servidor lo dejarían activo sin aviso.
+
+    En un servidor sin WebDAV el módulo no existe y la comprobación pasa.
+#>
+function Test-HubWebDavDisabled {
+    [CmdletBinding()]
+    param([string]$SiteName)
+
+    $filter = "system.webServer/modules/add[@name='WebDAVModule']"
+    $module = Get-WebConfiguration -PSPath "IIS:\Sites\$SiteName" -Filter $filter -ErrorAction SilentlyContinue
+
+    if ($module) {
+        throw ("El módulo WebDAV de IIS sigue activo en el sitio '$SiteName'. Responderá 405 a PUT y " +
+               "DELETE y la consola fallará al asignar PACS o editar servidores. Confirma que el " +
+               "web.config desplegado es el del paquete (quita WebDAVModule) y que la sección " +
+               "system.webServer/modules no está bloqueada a nivel de servidor. No desinstales " +
+               "WebDAV del servidor: rompería otros sitios del mismo IIS que lo usen.")
+    }
+
+    Write-SetupLog "WebDAV no atiende el sitio: PUT y DELETE llegan a la API" -Level Detail
+}
+
+<#
+.SYNOPSIS
     Comprueba que la cuenta de administrador funciona, autenticándose de verdad.
 .DESCRIPTION
     AdminUserSeed corre al arrancar el Hub y siembra la cuenta leyendo
@@ -450,7 +482,7 @@ function Step-TestInstallation {
     Start-HubSite -SiteName $Config.SiteName -AppPoolName $Config.AppPoolName
 
     if (Test-SetupDryRun) {
-        Write-SetupLog "haría: esperar /health/live, revisar el log y verificar la cuenta de administrador" -Level Detail
+        Write-SetupLog "haría: esperar /health/live, revisar el log, confirmar que WebDAV no atiende el sitio y verificar la cuenta de administrador" -Level Detail
         return
     }
 
@@ -480,6 +512,9 @@ function Step-TestInstallation {
     Write-SetupLog "$($logLines.Count) líneas de log de arranque revisadas" -Level Detail
 
     Test-DataProtectionPersisted -LogLines $logLines -KeyPath $Config.DataProtectionKeyPath | Out-Null
+
+    # ── WebDAV ───────────────────────────────────────────────────────────────
+    Test-HubWebDavDisabled -SiteName $Config.SiteName
 
     if ($State.ContainsKey('RebootRequired') -and $State.RebootRequired) {
         Write-SetupLog "El Hosting Bundle pidió reinicio: prográmalo antes de poner el Hub en servicio." -Level Warn

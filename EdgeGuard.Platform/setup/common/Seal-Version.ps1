@@ -249,6 +249,69 @@ function Assert-Contenido {
 
 <#
 .SYNOPSIS
+    Saca los .pdb del publicado y los guarda aparte, ligados a la versión.
+.DESCRIPTION
+    Los símbolos no viajan al cliente: facilitan leer el código y exponen las rutas
+    de compilación, y en una sede no le sirven a nadie. Pero se conservan, y no se
+    apagan con DebugType=none, porque son lo único que convierte una traza de una
+    sede en un número de línea: sin los de ESA versión, una excepción reportada por
+    un cliente no se puede ubicar en el código.
+
+    Quedan en artifacts\symbols\<paquete>-<versión>-simbolos.zip y su hash va a
+    version.json, para que se sepa cuáles corresponden a cada sellado.
+#>
+function Split-Simbolos {
+    param([hashtable]$Paquete, [string]$Publicado, [string]$Version)
+
+    if ($DryRun) {
+        Write-Detalle "[dry-run] separar .pdb del publicado"
+        return $null
+    }
+
+    $pdbs = @(Get-ChildItem -LiteralPath $Publicado -Recurse -File -Filter '*.pdb')
+    if ($pdbs.Count -eq 0) {
+        Write-Detalle "sin .pdb en el publicado"
+        return $null
+    }
+
+    $carpeta = Join-Path $RepoPath 'artifacts\symbols'
+    $zip     = Join-Path $carpeta "$($Paquete.Nombre)-$Version-simbolos.zip"
+    $staging = Join-Path $carpeta "$($Paquete.Nombre)-$Version"
+
+    if (-not (Test-Path -LiteralPath $carpeta)) { New-Item -ItemType Directory -Path $carpeta -Force | Out-Null }
+    foreach ($ruta in @($zip, $staging)) {
+        if (Test-Path -LiteralPath $ruta) { Remove-Item -LiteralPath $ruta -Recurse -Force }
+    }
+    New-Item -ItemType Directory -Path $staging -Force | Out-Null
+
+    # Se mueven conservando la ruta relativa: un .pdb de una subcarpeta del
+    # publicado tiene que volver a encontrarse junto a su ensamblado.
+    foreach ($pdb in $pdbs) {
+        $relativo = $pdb.FullName.Substring($Publicado.Length).TrimStart('\')
+        $destino  = Join-Path $staging $relativo
+        $padre    = Split-Path -Parent $destino
+        if (-not (Test-Path -LiteralPath $padre)) { New-Item -ItemType Directory -Path $padre -Force | Out-Null }
+        Move-Item -LiteralPath $pdb.FullName -Destination $destino
+    }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $staging, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    Remove-Item -LiteralPath $staging -Recurse -Force
+
+    $restantes = @(Get-ChildItem -LiteralPath $Publicado -Recurse -File -Filter '*.pdb')
+    if ($restantes.Count -gt 0) {
+        throw "Quedaron .pdb en el publicado de $($Paquete.Nombre): el paquete los llevaría al cliente."
+    }
+
+    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+    Write-Detalle "$($pdbs.Count) .pdb → artifacts\symbols\$(Split-Path -Leaf $zip)"
+
+    return [ordered]@{ zip = Split-Path -Leaf $zip; sha256 = $hash }
+}
+
+<#
+.SYNOPSIS
     Comprime el publicado con la versión en el nombre.
 #>
 function New-Paquete {
@@ -498,6 +561,7 @@ foreach ($clave in $seleccion) {
     Write-Paso "2 · $clave — publicar"
     $publicado = Publish-Proyecto -Paquete $paquete -Version $Version
     Assert-Contenido -Publicado $publicado -Requeridos $paquete.Requiere -Nombre $clave
+    $simbolos = Split-Simbolos -Paquete $paquete -Publicado $publicado -Version $Version
 
     Write-Paso "3 · $clave — empaquetar"
     $zip = New-Paquete -Paquete $paquete -Publicado $publicado -Version $Version
@@ -510,6 +574,7 @@ foreach ($clave in $seleccion) {
         zip    = Split-Path -Leaf $zip
         hashes = $hashes
     }
+    if ($simbolos) { $resumen[$clave]['simbolos'] = $simbolos }
 }
 
 # ── 5. Manifiesto ────────────────────────────────────────────────────────────
