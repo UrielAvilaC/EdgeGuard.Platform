@@ -1,4 +1,4 @@
-# Cómo usar esta parte
+## Cuando algo falla: cómo usar esta parte
 
 **Busque el síntoma que le reportaron, no el que usted supone.** Cada apartado
 empieza por lo que se ve desde fuera y va estrechando.
@@ -15,9 +15,9 @@ indique.
 
 ---
 
-# El nodo aparece fuera de línea
+## El nodo aparece fuera de línea
 
-## Primero: ¿el servicio está corriendo?
+### Primero: ¿el servicio está corriendo?
 
 En el servidor de la sede:
 
@@ -31,7 +31,7 @@ Get-Service -Name EdgeGuardNode
 | `Stopped` | Se detuvo. Siga aquí |
 | Error de que no existe | El nodo no está instalado en este equipo, o tiene otro nombre |
 
-### Si dice `Stopped`
+#### Si dice `Stopped`
 
 Arránquelo:
 
@@ -57,7 +57,7 @@ Tres mensajes que aparecen ahí y qué significan:
 | `La base de datos del nodo … está dentro de la raíz de almacenamiento DICOM` | Las carpetas de datos quedaron mal puestas | Escale: es un error de instalación |
 | `unable to open database file` | El nodo no puede escribir su base | Revise espacio en disco y permisos de la carpeta |
 
-## Segundo: el servicio corre pero el Hub no lo ve
+### Segundo: el servicio corre pero el Hub no lo ve
 
 Entonces el problema está en el camino entre el nodo y el Hub.
 
@@ -85,9 +85,9 @@ Espere un minuto y repita. Si sigue igual, revise el registro del día.
 
 ---
 
-# No están llegando los estudios
+## No están llegando los estudios
 
-## ¿Es una modalidad o todas?
+### ¿Es una modalidad o todas?
 
 Esta pregunta parte el problema en dos y vale más que cualquier comando.
 
@@ -96,7 +96,7 @@ configuración. El nodo está bien; los demás equipos sí envían.
 
 **Si son todas** → el problema está en el nodo o en la red de la sede.
 
-## Si es una sola modalidad
+### Si es una sola modalidad
 
 Revise en el propio equipo:
 
@@ -113,7 +113,7 @@ Get-NetTCPConnection -LocalPort 11112 -State Listen
 
 Si no devuelve nada, **el nodo no está recibiendo**: vaya al apartado anterior.
 
-## Si son todas
+### Si son todas
 
 Confirme que el puerto está abierto y que el servicio responde, con los dos
 comandos de arriba. Si el nodo escucha y responde `Healthy` pero ninguna
@@ -123,12 +123,12 @@ servidor no es alcanzable desde las modalidades.
 
 ---
 
-# Los estudios llegan pero no salen al PACS
+## Los estudios llegan pero no salen al PACS
 
 El síntoma es claro en la consola del Hub: los estudios se quedan en **Enviando**
 y no pasan a **Completado**. Suele venir acompañado del disco llenándose.
 
-## Primero: ¿el PACS contesta?
+### Primero: ¿el PACS contesta?
 
 ```powershell
 Invoke-RestMethod http://localhost:5120/health/ready
@@ -144,7 +144,7 @@ Mire la revisión `pacs`:
 
 El nodo comprueba el PACS **cada dos minutos**, así que este dato es fresco.
 
-## Si el PACS contesta pero los estudios no avanzan
+### Si el PACS contesta pero los estudios no avanzan
 
 El PACS está vivo pero rechaza lo que el nodo le manda. Las causas habituales:
 
@@ -171,13 +171,13 @@ Get-Content $hoy | ForEach-Object { $_ | ConvertFrom-Json } |
 
 ---
 
-# El disco se está llenando
+## El disco se está llenando
 
 Casi siempre es **consecuencia**, no causa: el disco se llena porque los estudios
 no salen. Antes de hacer espacio, revise el apartado anterior — si no, en unas
 horas estará igual.
 
-## Cuánto espacio hay y cuánto ocupa el nodo
+### Cuánto espacio hay y cuánto ocupa el nodo
 
 ```powershell
 Get-PSDrive C | Select-Object Used, Free
@@ -192,7 +192,7 @@ Get-ChildItem C:\ProgramData\EdgeGuard\Node\data -Recurse |
 | Entre 2 y 5 GB | Atienda hoy. El nodo ya está borrando antes de tiempo |
 | Menos de 2 GB | Atienda ahora. Se va a quedar sin recibir |
 
-## Qué NO hacer
+### Qué NO hacer
 
 **No borre a mano archivos de `data\`.** El nodo lleva su propio registro de qué
 estudios tiene; borrar por fuera lo deja creyendo que siguen ahí, y los reporta
@@ -206,7 +206,7 @@ desde la consola del Hub** y dejar que la limpieza del nodo haga el trabajo.
 
 ---
 
-# Leer el registro
+## Leer el registro
 
 El nodo escribe un archivo por día en:
 
@@ -240,9 +240,9 @@ un estudio concreto, con horas.
 
 ---
 
-# Escalamiento
+## Escalamiento
 
-## Prioridad
+### Prioridad
 
 | Prioridad | Cuándo |
 |---|---|
@@ -252,7 +252,7 @@ un estudio concreto, con horas.
 
 Suba un nivel si hay **estudios urgentes** esperando.
 
-## A quién
+### A quién
 
 | Nivel | Se acude cuando |
 |---|---|
@@ -266,7 +266,7 @@ Suba un nivel si hay **estudios urgentes** esperando.
 Los contactos de cada nivel están en el procedimiento interno de soporte de su
 institución; este manual no los lleva a propósito, porque cambian con el tiempo.
 
-## Qué reunir antes de llamar
+### Qué reunir antes de llamar
 
 1. **Qué pasó y desde cuándo.**
 2. **A quién afecta**: una modalidad, toda la sede.
@@ -275,7 +275,7 @@ institución; este manual no los lleva a propósito, porque cambian con el tiemp
 5. El `StudyInstanceUID` de un estudio afectado, y su recorrido en el registro.
 6. **Qué se intentó ya.**
 
-## Lo que no se escala
+### Lo que no se escala
 
 - Un nodo fuera de línea con la sede cerrada.
 - El corte de 10 a 30 segundos tras reiniciar el servicio.

@@ -1,5 +1,17 @@
 # Instalador del Hub EdgeGuard
 
+## Empiece aquí
+
+1. Abra **`manuales\1-Instalacion.pdf`** y siga sus pasos en orden. Es la guía
+   completa; este archivo es solo la referencia técnica del instalador.
+2. **Orden de instalación:** primero la base de datos PostgreSQL (la entrega el
+   DBA), después el Hub (este paquete) y al final los nodos de cada sede (con el
+   paquete del nodo).
+3. Después de instalar: `manuales\2-Operacion-y-soporte.pdf` para el día a día, y
+   `manuales\3-Tarjeta-de-diagnostico.pdf` impresa junto al servidor.
+
+---
+
 Despliega el Hub sobre Windows Server + IIS a partir de un paquete ya compilado.
 No compila nada, no instala PostgreSQL y no emite certificados.
 
@@ -19,8 +31,8 @@ el Hub aplica las migraciones de EF al arrancar.
 ## Uso rápido
 
 ```powershell
-# 1. Copiar la carpeta al servidor y depositar el paquete
-#    setup\hub\data\edgeguard-hub-1.4.2.zip  (ver data\README.md)
+# 1. Descomprimir edgeguard-hub-<versión>-instalador.zip en el servidor.
+#    El paquete de la aplicación ya viene en data\ junto con sus checksums.
 #    Desbloquear archivos descargados (evita bloqueos de Zone.Identifier):
 Get-ChildItem -Recurse | Unblock-File
 
@@ -206,6 +218,16 @@ existía con otra contraseña —el instalador no la cambia—, o el Hub omitió
 sembrado. El mensaje incluye el `Admin seed skipped` que el Hub escribió en su
 log, que dice la causa. Para una cuenta existente cuya contraseña se perdió, usa
 `scripts\seed-admin.sql`.
+
+**La consola falla al guardar o asignar; el log de IIS muestra 405 en PUT o
+DELETE.** El servidor tiene la característica WebDAV Publishing y su módulo se
+queda con esos verbos antes de que lleguen al Hub, que por eso no registra
+nada. Desde 1.5.1 el Hub trae un `web.config` propio que quita `WebDAVModule` y
+su handler solo en este sitio; el instalador lo despliega sin tocarlo y lo
+comprueba en su verificación final. Confirma que
+`<InstallPath>\web.config` tenga `<remove name="WebDAVModule" />`. **No
+desinstales WebDAV del servidor**: rompería cualquier otro sitio del mismo IIS
+que lo use.
 
 **Se instaló sin `AdminPassword` y no hay con qué entrar.** El paso 10 lo avisa
 en vez de fallar. Rellena `AdminPassword` en el `.psd1` y ejecuta

@@ -1,4 +1,4 @@
-# Diccionario
+## Diccionario
 
 Los términos que aparecen en la consola del Hub, en este manual y en lo que le
 diga soporte. En orden alfabético.
@@ -57,7 +57,7 @@ México, la hora local es seis horas menos que UTC** (cinco en horario de verano
 
 ---
 
-# Apéndice A — Dónde está cada cosa
+## Apéndice A — Dónde está cada cosa
 
 | Qué | Dónde |
 |---|---|
@@ -79,7 +79,7 @@ México, la hora local es seis horas menos que UTC** (cinco en horario de verano
 
 ---
 
-# Apéndice B — Qué revisa `health/ready`
+## Apéndice B — Qué revisa `health/ready`
 
 ```powershell
 Invoke-RestMethod http://localhost:5120/health/ready
@@ -105,7 +105,7 @@ está bien"*.
 
 ---
 
-# Apéndice C — Los plazos que el nodo respeta
+## Apéndice C — Los plazos que el nodo respeta
 
 Todos se configuran desde la consola del Hub. Estos son los valores con los que
 se entrega:
@@ -123,10 +123,10 @@ que hay que investigar.
 
 ---
 
-# Apéndice D — Lo que este manual no cubre
+## Apéndice D — Lo que este manual no cubre
 
-**Instalar o reinstalar el nodo.** Es un procedimiento aparte, con su propio
-manual, y lo ejecuta personal técnico.
+**Instalar, actualizar, reparar o desinstalar el nodo.** Están en la guía
+*Nodo 1. Instalación*, del mismo paquete, y los hace personal técnico.
 
 **Configurar las reglas de ruteo** — a qué PACS va cada estudio, según la
 modalidad o el equipo de origen. Se hace desde la consola del Hub y está en el

@@ -32,4 +32,11 @@
     <ProjectReference Include="..\Dicom.Edge.Node.Storage\Dicom.Edge.Node.Storage.csproj" />
     <ProjectReference Include="..\Dicom.Edge.Node.Worklist\Dicom.Edge.Node.Worklist.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- Configuración del equipo de desarrollo (Hub en localhost, logs en Debug, base -dev).
+         No lleva secretos, pero si alguien arranca el servicio de una sede con el entorno
+         Development, el nodo apuntaría a localhost. No viaja en ningún publicado. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>

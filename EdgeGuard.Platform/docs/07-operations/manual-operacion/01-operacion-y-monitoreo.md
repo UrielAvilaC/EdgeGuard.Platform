@@ -1,3 +1,15 @@
+> **Cómo está ordenado este manual.** En el orden en que se usa:
+>
+> | Parte | Apartados |
+> |---|---|
+> | Revisión diaria | 1 |
+> | Mantenimiento y respaldos | 2 y 3 |
+> | Problemas | 4 (por síntoma) y 5 (registros) |
+> | Referencia | 6 (diccionario) y apéndices A (comandos) y B (escalamiento) |
+>
+> Para instalar, actualizar, reparar, revertir o desinstalar el Hub, use la guía
+> *1. Instalación*, que viene en este mismo paquete.
+
 ## 1. La revisión diaria
 
 El Hub no necesita atención constante. Necesita cinco minutos al día de alguien
@@ -279,7 +291,7 @@ cópielos periódicamente a otro almacenamiento; el Hub no lo hace por su cuenta
 |---|---|---|
 | Reiniciar el app pool | 10–30 segundos | Ninguno fuera de horas pico; avisar al HIS si es en horario de operación |
 | Reiniciar el servidor | 3–10 minutos | Imagenología y responsable del HIS/RIS |
-| Actualizar el Hub | 5–15 minutos | Ventana de cambio formal |
+| Actualizar el Hub | 5–15 minutos | Ventana de cambio formal. El procedimiento está en la guía *1. Instalación*, «Más adelante: actualizar, reparar, revertir y desinstalar» |
 | Respaldo de la base | Ninguna | Ninguno |
 
 **La mejor ventana es la que su operación defina, no la que diga este manual.**

@@ -182,4 +182,29 @@ Describe 'New-DeliveryPackage: auditoría del contenido' {
         $mensaje | Should Match 'cliente\.pfx'
         Remove-DirectorioTemporal $raiz
     }
+
+    # Símbolos y configuración de desarrollo: antes el del nodo solo avisaba y los .pdb
+    # pasaban sin revisar. Ahora abortan en cualquier paquete.
+    $casos = @(
+        @{ Extra = 'Dicom.Edge.Node.pdb';                  Patron = 'Dicom\.Edge\.Node\.pdb' }
+        @{ Extra = 'appsettings.Development.json';         Patron = 'appsettings\.Development\.json' }
+        # En una subcarpeta: ZipFile de PS 5.1 escribe la ruta con '\' y la auditoría
+        # solo separaba por '/', así que lo que no estaba en la raíz no se revisaba.
+        @{ Extra = 'runtimes\win-x64\lib\Dicom.Edge.Node.Api.pdb'; Patron = 'Dicom\.Edge\.Node\.Api\.pdb' }
+    )
+
+    foreach ($caso in $casos) {
+        It "rechaza $($caso.Extra) dentro del paquete sellado" {
+            $raiz = New-RepoConNodoSellado -ExtraEnPaquete $caso.Extra
+            $zip = Join-Path $raiz 'setup\node\data\edgeguard-node-9.9.9.zip'
+            $hash = Get-Sha256Archivo $zip
+            Write-ArchivoSinBom (Join-Path $raiz 'setup\node\data\checksums.sha256') "$hash  edgeguard-node-9.9.9.zip`n"
+            Set-Manifiesto -Raiz $raiz -Cambio { param($m) $m.paquetes.Node.hashes.'edgeguard-node-9.9.9.zip' = $hash }
+
+            $mensaje = Invoke-Entrega -Raiz $raiz
+            $mensaje | Should Match 'no deben llegar a un cliente'
+            $mensaje | Should Match $caso.Patron
+            Remove-DirectorioTemporal $raiz
+        }
+    }
 }

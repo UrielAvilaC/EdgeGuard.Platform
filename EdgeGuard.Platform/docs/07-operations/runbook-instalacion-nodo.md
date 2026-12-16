@@ -1,184 +1,173 @@
-# Runbook de instalación — Nodo EdgeGuard
+# Nodo EdgeGuard: guía de instalación
 
-Procedimiento completo para instalar un nodo EdgeGuard en el servidor de una
-sede, desde la preparación hasta la verificación funcional.
+Esta guía instala un **nodo EdgeGuard** en el servidor de una sede. El nodo
+recibe los estudios de las modalidades, los guarda un momento y los reenvía al
+PACS. Siga los pasos en orden, de arriba abajo. Cada paso dice qué hacer, qué
+debe ver si salió bien y, si no, a qué apartado de problemas ir.
 
-Lo ejecuta personal técnico con consola elevada en el servidor. Para la operación
-diaria una vez instalado, el documento es otro: **Nodo: operación, diagnóstico y
-soporte**, que se entrega en este mismo paquete.
+> **Orden de instalación de la plataforma.** Las piezas se instalan en este
+> orden, y cada una necesita la anterior:
+>
+> 1. **La base de datos PostgreSQL del Hub**, que entrega el DBA.
+> 2. **El Hub**, con la guía *1. Instalación* del paquete del Hub.
+> 3. **Los nodos**, uno por sede, con esta guía.
+>
+> **No instale un nodo sin un Hub instalado y accesible desde la sede.** El
+> instalador lo comprueba antes de tocar nada y se detiene si no lo encuentra.
 
----
-
-## 1. Alcance y límites
-
-### Qué hace este procedimiento
-
-Despliega un paquete **ya compilado** y self-contained, registra el nodo como
-servicio de Windows, escribe su configuración, crea los directorios de datos, abre
-los dos puertos en el firewall y verifica que el nodo arranque, escuche DICOM y se
-registre con el Hub.
-
-### Qué NO hace — y por lo tanto debe estar resuelto antes o después
-
-| Fuera de alcance | Responsable | Cuándo |
-|---|---|---|
-| Instalar el Hub | Procedimiento aparte | Antes |
-| Dar de alta el PACS destino del nodo | Responsable de la aplicación, desde la consola del Hub | T+1 |
-| Definir las reglas de ruteo | Responsable de la aplicación, desde la consola del Hub | T+1 |
-| Configurar las modalidades para que envíen al nodo | Proveedor de cada modalidad | T+1 |
-| Abrir puertos entre sede y Hub en la red corporativa | Administrador de red | T-7 |
-| Respaldos de la base del nodo | Operaciones de la sede | Continuo |
-
-> **El instalador no instala .NET.** El paquete es self-contained: se lleva el
-> runtime dentro. Un servidor de sede sin administrador a mano no necesita nada
-> preinstalado salvo Windows.
-
-> **El instalador deja el nodo sin PACS.** Recibir estudios y reenviarlos son dos
-> cosas distintas: al terminar, el nodo recibe y almacena, pero no reenvía hasta
-> que alguien le asigne un PACS desde la consola del Hub. Es esperado, y el paso
-> 10 lo reporta como `Degraded`.
+> **En breve.**
+>
+> | Tema | Detalle |
+> |---|---|
+> | **Qué instala** | El nodo, como servicio de Windows, con su configuración, sus carpetas de datos y dos reglas de firewall |
+> | **Dónde** | Windows Server o Windows 10/11, en la sede |
+> | **Qué no instala** | El Hub, el PACS, las reglas de ruteo ni la configuración de las modalidades |
+> | **Quién ejecuta** | Personal técnico con permisos de administrador en el servidor de la sede |
+> | **Quién más participa** | El administrador de red (alcance al Hub y direcciones de modalidades y PACS), el responsable de la aplicación (nombre del nodo, AE title, PACS) y el responsable de la sede (ventana y aviso a los técnicos) |
+> | **Se puede deshacer** | Sí. Si algo falla después de copiar los archivos, el instalador vuelve solo a lo que había |
 
 ---
 
-## 2. Roles y responsabilidades
+## Antes de empezar
 
-| Rol | Responsabilidad en este runbook |
+No empiece la instalación hasta tener todo lo de este apartado. Lo que falte
+aquí detiene la instalación a la mitad.
+
+### Palabras que usa esta guía
+
+| Palabra | Qué significa |
 |---|---|
-| **Ingeniero de despliegue** | Ejecuta el instalador. Requiere consola elevada en el servidor de la sede. |
-| **Administrador de red** | Confirma que el servidor alcanza al Hub, y entrega las direcciones de las modalidades y del PACS para acotar el firewall. |
-| **Responsable de la aplicación** | Define `NodeName` y `AeTitle`, asigna el PACS y las reglas de ruteo después de instalar. |
-| **Responsable de la sede** | Confirma la ventana y avisa a los técnicos de las modalidades. |
-| **Aprobador de cambio** | Autoriza la ventana. Recibe la evidencia de cierre (§7.4). |
+| **Hub** | El servidor central y su consola web, donde se ven y se configuran todos los nodos |
+| **Modalidad** | El equipo que toma los estudios: tomógrafo, rayos X, ultrasonido |
+| **PACS** | El sistema donde se archivan los estudios y los ven los médicos |
+| **AE title** | El nombre con el que un equipo se identifica en DICOM, el protocolo de imágenes médicas. Máximo 16 caracteres, sin espacios |
+| **Servicio** | Un programa que Windows mantiene en marcha sin ventana. El del nodo se llama `EdgeGuardNode` |
+| **C-ECHO** | La prueba de conexión de DICOM: un «¿me oyes?» entre dos equipos |
+| **Consola elevada** | Una ventana de PowerShell abierta con «Ejecutar como administrador» |
+| **Ensayo (`-DryRun`)** | Una ejecución del instalador que revisa todo sin cambiar nada |
 
-**Regla de separación.** Si se usa un token de arranque preemitido, quien ejecuta
-el instalador lo ve en claro en `node-install.psd1`. El token es de un solo uso y
-expira en cinco minutos, así que el riesgo es acotado — pero si aun así no es
-aceptable, déjelo vacío: el nodo pide el suyo al Hub al arrancar.
+### Primero: el Hub
 
----
+- [ ] El Hub está instalado y terminó su guía, incluido HTTPS si se va a usar. Después de registrarse, el nodo guarda la dirección del Hub en su propia base, y cambiarla ya no es tan simple
+- [ ] Las llaves del Hub están en disco (Paso 11 de la guía del Hub). Si no lo están, no instale nodos todavía
+- [ ] Tiene la dirección del Hub tal como la verá la sede, por ejemplo `https://10.20.30.40`
+- [ ] Tiene una cuenta en la consola del Hub, para ver aparecer el nodo y asignarle su PACS
+- [ ] Conoce los datos del PACS al que enviará el nodo, para darlo de alta y asignarlo en el Hub (Paso 10)
 
-## 3. Prerrequisitos
+**En el Hub no hay que emitir nada antes.** Al arrancar, el nodo pide al Hub su
+permiso de registro de un solo uso (el *token de arranque*) y se registra solo.
+Hay una alternativa, para quien prefiera emitir ese token a mano; está en
+[El token de arranque](#el-token-de-arranque).
 
-### 3.1 En el servidor de la sede
+Desde el servidor de la sede, compruebe que el Hub contesta:
 
-| Requisito | Cómo se comprueba | Lo verifica el paso 01 |
+```powershell
+Invoke-RestMethod https://10.20.30.40/api/info
+```
+
+Cambie la dirección por la de su Hub.
+
+**Debe ver:** una respuesta con los campos `service` y `version`.
+
+**Si no contesta:** resuélvalo con el administrador de red antes de seguir. Si el
+Hub todavía no existe y aun así hay que instalar el nodo, vea
+[Instalar sin Hub disponible](#instalar-sin-hub-disponible).
+
+### Lo que debe existir en la sede
+
+- [ ] Windows Server o Windows 10/11
+- [ ] Una cuenta con permisos de administrador local
+- [ ] Al menos **3 GB libres** en la unidad de los programas y en la de los datos. Con menos, el instalador se detiene
+- [ ] El puerto DICOM (11112 por defecto) libre
+- [ ] El puerto de la API del nodo (5120 por defecto) libre
+
+**No hace falta instalar .NET.** El paquete trae dentro todo lo que necesita.
+
+> **Por qué los puertos se comprueban antes.** Si el nodo no puede abrir su
+> puerto, arranca igual, falla, y Windows lo reinicia tres veces. El resultado
+> es un servicio «en marcha» que no recibe nada: un síntoma que no se parece a su
+> causa.
+
+**En la red**, confirmado por el administrador de red:
+
+| Desde | Hacia | Para qué |
 |---|---|---|
-| Windows Server o Windows 10/11 | `Get-CimInstance Win32_OperatingSystem` | Sí, lo registra |
-| Consola de PowerShell **elevada** | El título de la ventana dice «Administrador» | Sí, aborta si no |
-| **3 GB libres** en la unidad de binarios y en la de datos | `Get-PSDrive C` | Sí, aborta si no |
-| Puerto DICOM libre (11112 por defecto) | `Get-NetTCPConnection -LocalPort 11112 -State Listen` | Sí, aborta si lo ocupa otro proceso |
-| Puerto de la API libre (5120 por defecto) | Ídem con 5120 | Sí |
+| El servidor de la sede | El Hub, por HTTP o HTTPS | Registrarse y reportar. El instalador lo comprueba |
+| El Hub | El nodo, en el puerto 5120 | Enviarle su configuración |
+| Las modalidades | El nodo, en el puerto 11112 | Enviarle los estudios |
+| El servidor de la sede | El PACS, en su puerto DICOM | Reenviar los estudios |
 
-> **Por qué los puertos se comprueban antes.** Si el nodo no puede abrir su socket,
-> arranca igualmente, falla, y la política de recuperación lo reinicia tres veces.
-> El resultado es un servicio «en marcha» que no recibe nada — un síntoma que no se
-> parece a su causa.
+### Datos a reunir
 
-### 3.2 En la red
-
-| Requisito | Quién lo confirma |
-|---|---|
-| El servidor alcanza al Hub por HTTP o HTTPS | Administrador de red |
-| Las modalidades alcanzan al servidor en el puerto DICOM | Administrador de red |
-| El servidor alcanza al PACS en su puerto DICOM | Administrador de red |
-
-El paso 04 comprueba el primero de los tres de verdad, antes de tocar nada.
-
-### 3.3 Datos a recabar antes de la ventana
-
-Sin estos cinco, la instalación se detiene a la mitad.
+Sin estos datos, la instalación se detiene a la mitad.
 
 | Dato | Ejemplo | Quién lo entrega |
 |---|---|---|
-| **URL del Hub** | `http://hub.miclinica.com` | Responsable de la aplicación |
-| **Nombre del nodo**, único entre todos los del Hub | `RIS_HOSPITAL_NORTE` | Responsable de la aplicación |
-| **AE title**, máximo 16 caracteres sin espacios | `EDGE_NORTE` | Responsable de la aplicación |
+| **Dirección del Hub** | `https://10.20.30.40` | Responsable de la aplicación |
+| **Nombre del nodo**, único entre todos los del Hub | `RIS_SEDE_NORTE` | Responsable de la aplicación |
+| **AE title** del nodo | `EDGE_NORTE` | Responsable de la aplicación |
 | **IP con la que el nodo se anuncia** | `192.168.1.50` | Administrador de red |
+| **Identificador de instancia**, distinto en cada nodo | `NODE-NORTE` | Operaciones |
 | Direcciones de las modalidades y del PACS | `192.168.1.0/24` | Administrador de red |
+| Dirección del Hub, para acotar el puerto 5120 | `10.20.30.40` | Administrador de red |
 
 > **El AE title es la identidad del nodo.** Con él se anuncia al Hub, con él lo
-> llaman las modalidades y con él sale hacia el PACS. Los tres se derivan de un
-> solo valor, así que no pueden desalinearse entre sí — pero elegirlo mal los
-> desalinea a los tres a la vez respecto del resto de la red. Acuérdelo con quien
+> llaman las modalidades y con él llama al PACS. Los tres salen de un solo valor,
+> así que no pueden desalinearse entre sí, pero un nombre mal elegido los
+> desalinea a los tres respecto del resto de la red. Acuérdelo con quien
 > configura las modalidades **antes** de instalar.
 
 ---
 
-## 4. El paquete de entrega
+## Instalación paso a paso
 
-### 4.1 Qué se recibe
+### Paso 1. Comprobar el paquete recibido
 
-Un solo archivo:
-
-```
-edgeguard-node-installer-<versión>.zip
-```
-
-### 4.2 Dos zips, y no son lo mismo
-
-Dentro del anterior viaja un segundo zip con un nombre parecido. **Distinguirlos
-importa**, porque confundirlos cuesta media hora de diagnóstico con un mensaje de
-error que habla de empaquetado y no de archivos cruzados.
-
-| Archivo | Qué es | Dónde va |
-|---|---|---|
-| `edgeguard-node-installer-<versión>.zip` | **El instalador.** Esto es lo que se extrae en el servidor | En una carpeta de trabajo, p. ej. `C:\Instaladores\EdgeGuard\node` |
-| `edgeguard-node-<versión>.zip` | **La aplicación.** Ya viene dentro del anterior, en `data\`. El instalador la despliega | Se queda donde está. No se extrae a mano |
-
-Los dos llevan la misma versión.
-
-### 4.3 Contenido del instalador
-
-```
-install.ps1                    El instalador
-node-install.example.psd1      Plantilla de configuración
-README.md                      Referencia técnica
-bin\                           Los ocho pasos + módulo común + desinstalador
-data\
-  edgeguard-node-<versión>.zip La aplicación, self-contained
-  checksums.sha256             Integridad de lo anterior
-manuales\                      Los PDF que se quedan en la sede
-log\                           Registro de cada ejecución
-```
-
-> **No debe venir `node-install.psd1`**, solo el `.example`. Si el paquete llega
-> con uno, es la configuración de **otra sede** y puede llevar su token de
-> arranque: bórrelo antes de empezar y créelo de cero según §5.2.
-
-### 4.4 Verificación de integridad
-
-El paso 01 la hace sola, pero conviene comprobarla al recibir el paquete:
+Recibe un archivo `edgeguard-node-<versión>-instalador.zip`. El proveedor le
+comunica aparte, por otro canal, su huella SHA-256 (un código que identifica el
+archivo exacto). Compárelas:
 
 ```powershell
-cd C:\Instaladores\EdgeGuard\node\data
-Get-FileHash edgeguard-node-*.zip -Algorithm SHA256
-Get-Content checksums.sha256
+Get-FileHash .\edgeguard-node-<versión>-instalador.zip -Algorithm SHA256
 ```
 
-Los dos valores deben coincidir. **Si no coinciden, no instale**: un zip a medio
-copiar produce un despliegue que parece correcto y falla al arrancar, con un error
-que no señala la causa.
+**Debe ver:** el mismo código que le dio el proveedor.
 
----
+**Si no coincide:** no instale. El archivo está dañado o no es el que se envió.
+Pida el paquete de nuevo.
 
-## 5. Fase T-1 — Preparación del servidor
+### Paso 2. Descomprimir el paquete en el servidor
 
-### 5.1 Extraer el instalador
+Descomprímalo en una carpeta de trabajo, por ejemplo
+`C:\Instaladores\EdgeGuard\node`. Esa carpeta **no** es donde queda instalado el
+nodo: es desde donde se ejecuta el instalador. El nodo se instala en
+`C:\EdgeGuard\Node`.
 
 ```powershell
-Expand-Archive -Path .\edgeguard-node-installer-1.4.1.zip `
-               -DestinationPath C:\Instaladores\EdgeGuard\node
+Expand-Archive -Path .\edgeguard-node-<versión>-instalador.zip -DestinationPath C:\Instaladores\EdgeGuard\node
+Get-ChildItem -Path C:\Instaladores\EdgeGuard\node -Recurse | Unblock-File
 ```
 
-**Esta carpeta no es el directorio de instalación**: es desde donde se ejecuta. Los
-binarios acabarán en `InstallPath` (`C:\EdgeGuard\Node` por defecto), que crea el
-paso 05.
+El segundo comando quita la marca que Windows pone a los archivos descargados.
+Sin él, Windows puede impedir que se ejecuten los scripts.
 
-Compruebe que quedó `install.ps1` en la raíz de lo extraído y `data\` con **un
-solo** `.zip`. Si hay dos, el paso 01 elegirá el de versión mayor y lo dirá en el
-resumen — pero conviene decidirlo antes que descubrirlo.
+**Debe ver** en `C:\Instaladores\EdgeGuard\node`:
 
-### 5.2 Crear el archivo de configuración
+- [ ] `install.ps1` y `node-install.example.psd1`
+- [ ] `bin\`, con los scripts del instalador
+- [ ] `data\`, con **un solo** `edgeguard-node-<versión>.zip` y `checksums.sha256`
+- [ ] `manuales\`, con esta guía y las otras dos
+
+**No descomprima a mano** el `edgeguard-node-<versión>.zip` de `data\`: es la
+aplicación, y la despliega el instalador.
+
+> **No debe venir un `node-install.psd1`**, solo el `.example`. Si llega uno, es
+> la configuración de **otra sede** y puede llevar su token de arranque: bórrelo.
+
+### Paso 3. Crear el archivo de configuración
+
+El instalador lee sus datos de un archivo llamado `node-install.psd1`. Se crea
+copiando el ejemplo:
 
 ```powershell
 cd C:\Instaladores\EdgeGuard\node
@@ -186,365 +175,551 @@ Copy-Item node-install.example.psd1 node-install.psd1
 notepad node-install.psd1
 ```
 
-Rellene con los datos de §3.3. Las claves que hay que tocar siempre:
+Es el **único** archivo que se edita. Ponga los datos que reunió:
 
 ```powershell
-HubBaseUrl       = 'http://hub.miclinica.com'
-NodeName         = 'RIS_HOSPITAL_NORTE'
+HubBaseUrl       = 'https://10.20.30.40'
+NodeName         = 'RIS_SEDE_NORTE'
 AeTitle          = 'EDGE_NORTE'
 IpAddress        = '192.168.1.50'
-FacilityName     = 'Hospital Norte'
+FacilityName     = 'Sede Norte'
 Location         = 'Sala de RX - Piso 2'
+InstanceId       = 'NODE-NORTE'
 ```
 
-Las rutas por defecto sirven para la mayoría de las sedes:
+Si ya tiene las direcciones de las modalidades, del PACS y del Hub, acote
+también el firewall desde ahora (si no, se hace en el Paso 13):
 
-| Clave | Valor | Qué guarda |
+```powershell
+DicomRemoteAddress   = @('192.168.1.0/24')
+NodeApiRemoteAddress = @('10.20.30.40')
+```
+
+Las carpetas por defecto sirven para casi todas las sedes:
+
+| Clave | Valor por defecto | Qué guarda |
 |---|---|---|
-| `InstallPath` | `C:\EdgeGuard\Node` | Binarios. **Se reemplaza entero en cada actualización** |
-| `DatabasePath` | `C:\ProgramData\EdgeGuard\Node\persistence\edge-node.db` | Base del nodo |
-| `StorageRootPath` | `C:\ProgramData\EdgeGuard\Node\data` | Estudios en tránsito |
-| `LogPath` | `C:\ProgramData\EdgeGuard\Node\logs` | Registro diario |
+| `InstallPath` | `C:\EdgeGuard\Node` | El programa. **Se reemplaza entero en cada actualización** |
+| `DatabasePath` | `C:\ProgramData\EdgeGuard\Node\persistence\edge-node.db` | La base del nodo |
+| `StorageRootPath` | `C:\ProgramData\EdgeGuard\Node\data` | Los estudios en tránsito |
+| `LogPath` | `C:\ProgramData\EdgeGuard\Node\logs` | El registro diario |
 
-> **La base no puede quedar dentro de la carpeta de estudios**, y el instalador lo
-> rechaza. Si estuvieran juntas, la medición del espacio contaría el archivo de la
-> base como carga DICOM, y la limpieza de emergencia borraría estudios para aliviar
-> una presión que en parte no puede aliviar. La convención es `persistence\`
-> hermana de `data\`, y el propio nodo se niega a arrancar si se violan.
+> **La base y los estudios van en carpetas separadas.** Si estuvieran juntas, el
+> nodo contaría el archivo de la base como si fueran estudios, y la limpieza de
+> emergencia borraría estudios para liberar un espacio que no puede liberar. El
+> instalador rechaza esa configuración, y el nodo se niega a arrancar con ella.
 
-> **Nada de lo que debe sobrevivir puede ir bajo `InstallPath`.** El instalador
-> también lo rechaza: el despliegue reemplaza ese directorio completo.
+> **Nada de lo que debe conservarse puede ir dentro de `InstallPath`.** El
+> instalador también lo rechaza: cada actualización reemplaza esa carpeta.
 
-### 5.3 Punto de control C-1 — validación sin escribir
+**Debe ver:** el archivo guardado con sus valores.
+
+**Si duda de una clave:** cada una está explicada dentro del propio archivo. El
+instalador rechaza claves mal escritas y los valores de ejemplo que nadie
+cambió, y lo dice en el ensayo del Paso 5.
+
+### Paso 4. Abrir PowerShell como administrador
+
+El instalador se detiene si la consola no está elevada.
+
+```powershell
+Start-Process powershell -Verb RunAs
+```
+
+En la ventana nueva, autorice los scripts **solo para esta sesión** y vaya a la
+carpeta del paquete:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+cd C:\Instaladores\EdgeGuard\node
+```
+
+**Debe ver:** el título de la ventana empieza por «Administrador».
+
+### Paso 5. Ensayar la instalación sin cambiar nada
+
+**No se salte este paso.** El ensayo recorre exactamente lo mismo que la
+instalación y solo omite los cambios: valida la configuración, comprueba las
+huellas del paquete y prueba la conexión con el Hub de verdad.
 
 ```powershell
 .\install.ps1 -DryRun
 ```
 
-Recorre **la misma ruta de código** que la instalación real y solo omite los
-efectos: valida la configuración, verifica los checksums y prueba la conectividad
-con el Hub de verdad.
+El instalador muestra un resumen con cada valor y su origen (`archivo`,
+`parámetro` o `default`) y pide confirmar con `s`.
 
-**No continúe hasta que el dry-run termine sin errores.** Revise en el resumen:
+**Debe ver:**
 
-- Que cada valor venga del origen esperado — la columna final dice `default`,
-  `archivo` o `parámetro`.
-- Que el modo resuelto sea `Install` en una sede nueva.
-- Que el paquete resuelto sea la versión que se pretende instalar.
+- [ ] `Configuración validada`
+- [ ] `Auto → Install (no hay instalación previa)` en una sede nueva
+- [ ] El paquete con la versión que pretende instalar
+- [ ] `integridad verificada` y `paquete válido`
+- [ ] `Hub alcanzable` con su versión, y `Hub sano (/health/live)`
+- [ ] Ningún error al final
 
----
+**Si falla:** deténgase, corrija y repita el ensayo. Busque el mensaje en
+[Problemas durante la instalación](#problemas-durante-la-instalación).
 
-## 6. Fase T-0 — Ejecución
+### Paso 6. Avisar a la sede
 
-### 6.1 Antes de empezar
+Durante la instalación el nodo no recibe estudios.
 
-- [ ] Avisar a los técnicos de las modalidades: durante la instalación no se
-      reciben estudios.
-- [ ] Confirmar la ventana con el responsable de la sede.
-- [ ] Tener a mano la URL de la consola del Hub para verificar el registro.
+- [ ] Confirme la ventana con el responsable de la sede
+- [ ] Avise a los técnicos de las modalidades que no envíen durante la instalación
+- [ ] Tenga abierta la consola del Hub
 
-### 6.2 Ejecutar
+### Paso 7. Instalar
 
 ```powershell
 .\install.ps1
 ```
 
-Muestra el resumen y pide confirmación. Para instalación desatendida — varias
-sedes, un `.psd1` por sede:
+El instalador muestra el resumen y pide una sola confirmación (`s/N`). Escriba
+`s`.
 
-```powershell
-.\install.ps1 -NonInteractive -ConfigFile .\sedes\norte.psd1
-```
+El instalador avanza en etapas numeradas. Usa los mismos números que el
+instalador del Hub, por eso no hay 02 ni 03:
 
-### 6.3 Qué hace, paso a paso
-
-| # | Qué hace | Si falla |
+| Etapa | Qué hace | Si falla |
 |---|---|---|
-| **01** | Privilegios, sistema, disco, puertos, paquete, checksums, contenido del zip. Resuelve el modo | Nada se tocó |
-| **04** | Conectividad con el Hub: DNS, certificado, que responda y que **sea** un Hub, que esté sano | Nada se tocó |
-| **05** | Detiene el servicio, respalda, despliega, escribe `installed.json` | Se revierte al respaldo |
-| **06** | Registra el servicio y su recuperación ante fallos. Lo deja **detenido** | Se revierte |
-| **07** | Genera `appsettings.Production.json` desde el `.psd1` | Se revierte |
-| **08** | Crea los directorios de datos y concede permisos si hace falta | Se revierte |
-| **09** | Crea las dos reglas de firewall | Se revierte |
-| **10** | Arranca, espera `/health/ready`, comprueba DICOM y el registro con el Hub | Se revierte |
+| 01 | Comprueba permisos, sistema, disco, puertos, paquete y huellas. Decide el modo | No se tocó nada |
+| 04 | Comprueba el Hub: que el nombre resuelva, el certificado, que responda, que **sea** un Hub y que esté sano | No se tocó nada |
+| 05 | Detiene el servicio si existía, respalda, copia el programa y escribe `installed.json` | Vuelve a lo que había |
+| 06 | Registra el servicio y su reinicio automático ante fallos. Lo deja **detenido** | Vuelve a lo que había |
+| 07 | Escribe la configuración del nodo (`appsettings.Production.json`) a partir del `.psd1` | Vuelve a lo que había |
+| 08 | Crea las carpetas de datos y, si hace falta, les da permisos | Vuelve a lo que había |
+| 09 | Crea las dos reglas de firewall | Vuelve a lo que había |
+| 10 | Arranca el servicio, espera a que esté sano, comprueba que escuche DICOM y que se registre en el Hub | Vuelve a lo que había |
 
-> **El servicio se arranca en el paso 10, no en el 06.** Arrancarlo antes de que
-> el 07 escriba la configuración y el 08 cree los directorios produce un ciclo de
-> fallo y reinicio contra una configuración a medias, y llena el registro de
-> errores que no son el problema real.
+El servicio arranca en la etapa 10, y no antes, a propósito: arrancarlo antes de
+tener su configuración y sus carpetas solo produciría fallos y reinicios que
+llenan el registro de errores que no son el problema real.
 
-### 6.4 Reversión automática
+**Debe ver** al final:
 
-Si algo falla **después** del paso 05, el instalador restaura la instalación
-anterior desde el respaldo y vuelve a arrancar el servicio. El respaldo queda en
-`<InstallPath>.backup-<fecha>` y no se borra.
+- [ ] `Nodo '<NodeName>' instalado y en marcha.`
+- [ ] Debajo, el AE title, el puerto DICOM, la dirección de salud y la del Hub
+- [ ] `Queda por hacer desde la consola del Hub: asignar el PACS destino y las reglas de ruteo.`
 
-Antes del 05 no hay nada que revertir porque nada se tocó.
+También verá el aviso `El nodo responde 'Degraded'`. **Es lo esperado:** el nodo
+todavía no tiene PACS asignado. Se resuelve en el Paso 10.
 
-### 6.5 Códigos de salida
+Todo lo que hace el instalador queda en `log\install-<fecha>.log`.
 
-| Código | Significa |
-|---|---|
-| `0` | Instalación completa |
-| `1` | Abortó. El registro dice en qué paso y por qué |
-| `2` | El operador canceló en la confirmación |
+**Si falla:** el instalador dice en qué etapa y por qué. Si ya había copiado
+archivos (etapa 05 o posterior), vuelve solo a lo que había antes. Busque el
+mensaje en [Problemas durante la instalación](#problemas-durante-la-instalación).
 
----
-
-## 7. Fase T+0 — Verificación funcional
-
-El paso 10 ya comprobó lo básico. Esto confirma que el nodo sirve para lo que se
-instaló.
-
-### 7.1 El nodo responde
+### Paso 8. Comprobar que el nodo responde
 
 ```powershell
 Invoke-RestMethod http://localhost:5120/health/ready
 ```
 
-| Revisión | Esperado al terminar |
+**Debe ver:**
+
+| Revisión | Esperado ahora |
 |---|---|
 | `database` | `Healthy` |
 | `storage` | `Healthy` |
-| `pacs` | **`Degraded`** — todavía no hay PACS asignado. Es lo normal |
+| `pacs` | **`Degraded`**: todavía no hay PACS asignado. Es lo normal |
 
-### 7.2 El nodo aparece en el Hub
+### Paso 9. Comprobar que el nodo aparece en el Hub
 
-En la consola del Hub, busque el nodo por su `NodeName`. Debe aparecer **En
-línea**. Confirme que el AE title y el puerto DICOM coincidan con lo acordado en
-§3.3.
+En la consola del Hub, busque el nodo por su nombre (`NodeName`).
 
-> Si no aparece, el servicio está en marcha y reintentará solo. Revise el registro
-> del día en `LogPath` antes de escalar.
+**Debe ver:**
 
-### 7.3 Punto de control C-2 — recepción real
+- [ ] El nodo **En línea**
+- [ ] El AE title y el puerto DICOM acordados
 
-Este es el que cuenta. Con el responsable de la aplicación:
+**Si no aparece:** el servicio está en marcha y lo reintentará solo. Revise el
+registro del día en `C:\ProgramData\EdgeGuard\Node\logs` antes de escalar.
 
-1. Asigne el PACS destino al nodo desde la consola del Hub.
-2. Pida a un técnico que envíe un **C-ECHO** desde una modalidad al nodo.
-   Debe responder.
-3. Pida un **estudio de prueba** desde esa modalidad.
-4. En la consola del Hub, siga el estudio: debe pasar de **Recibido** a
-   **Enviando** y terminar en **Completado**.
-5. Confirme que el estudio se ve en el PACS.
+### Paso 10. Asignar el PACS desde la consola del Hub
 
-**Si el estudio se queda en *Enviando***, el nodo recibe pero el PACS no acepta.
-Casi siempre es que el PACS no reconoce el AE title del nodo. Se resuelve del lado
-del PACS, no del nodo.
+Con el responsable de la aplicación, en la consola del Hub:
 
-### 7.4 Evidencia de cierre
+1. Dé de alta el PACS destino, si todavía no existe.
+2. Asígnelo al nodo.
 
-Para el aprobador del cambio:
+**Debe ver:** en unos minutos, `pacs` en `Healthy` al repetir el Paso 8.
 
-- [ ] Salida completa de `install.ps1` (queda en `log\install-<fecha>.log`)
-- [ ] Respuesta de `/health/ready`
-- [ ] Captura del nodo **En línea** en la consola del Hub
-- [ ] `StudyInstanceUID` del estudio de prueba y su estado **Completado**
-- [ ] Versión instalada, de `installed.json`
+**Si la consola da error al asignar:** el problema está en el Hub, no en el nodo.
+Vea en la guía del Hub *La consola falla al guardar o asignar (405 en PUT o
+DELETE)*.
+
+### Paso 11. Probar la conexión desde una modalidad
+
+Pida a un técnico que envíe un **C-ECHO** desde una modalidad al nodo, con el AE
+title y el puerto DICOM del nodo.
+
+**Debe ver:** la modalidad informa que el nodo responde.
+
+**Si no:** revise que la modalidad use el AE title, la IP y el puerto correctos,
+y que el firewall deje pasar su dirección (Paso 13).
+
+### Paso 12. Enviar un estudio de prueba y seguirlo
+
+Use un **paciente de prueba**, nunca uno real.
+
+1. Pida al técnico que envíe un estudio de prueba desde esa modalidad.
+2. En la consola del Hub, sígalo: debe pasar de **Recibido** a **Enviando** y terminar en **Completado**.
+3. Confirme que el estudio se ve en el PACS.
+
+**Si se queda en *Enviando*:** el nodo recibe, pero el PACS no acepta. Casi
+siempre es que el PACS no reconoce el AE title del nodo. Se resuelve en el PACS,
+no en el nodo.
 
 ---
 
-## 8. Fase T+1 — Endurecimiento
+## La instalación terminó cuando…
 
-### 8.1 Acotar el firewall
+- [ ] `/health/ready` responde, con `database` y `storage` en `Healthy` (Paso 8)
+- [ ] El nodo aparece **En línea** en el Hub, con el AE title y el puerto acordados (Paso 9)
+- [ ] El PACS está asignado y `pacs` está en `Healthy` (Paso 10)
+- [ ] La modalidad recibe respuesta al C-ECHO (Paso 11)
+- [ ] El estudio de prueba llegó a **Completado** y se ve en el PACS (Paso 12)
 
-El instalador deja los dos puertos abiertos a cualquier origen si el `.psd1` no
-dice otra cosa. DICOM es TCP sin TLS ni autenticación fuerte, y transporta PHI.
+Y para el registro de cambio:
+
+- [ ] El registro del instalador (`log\install-<fecha>.log`)
+- [ ] La respuesta de `/health/ready`
+- [ ] Una captura del nodo **En línea** en la consola del Hub
+- [ ] Una captura del estudio de prueba en **Completado**, hecho con un paciente de prueba
+- [ ] La versión instalada, de `C:\EdgeGuard\Node\installed.json`
+
+---
+
+## Después de instalar
+
+### Paso 13. Acotar el firewall
+
+Si el `.psd1` no dice otra cosa, el instalador deja los dos puertos abiertos a
+cualquier origen. DICOM viaja sin cifrar y sin autenticación fuerte, y lleva
+datos de pacientes.
 
 En `node-install.psd1`:
 
 ```powershell
 DicomRemoteAddress   = @('192.168.1.0/24')   # modalidades y PACS
-NodeApiRemoteAddress = @('10.0.0.5')         # solo el Hub
+NodeApiRemoteAddress = @('10.20.30.40')      # solo el Hub
 ```
 
-Y reaplique sin tocar binarios:
+Y aplíquelo sin reinstalar el programa:
 
 ```powershell
 .\install.ps1 -Mode Repair
 ```
 
-### 8.2 Cuenta del servicio
+**Debe ver:**
 
-El servicio se registra como `LocalSystem`. Si la política de la institución exige
-mínimo privilegio, cambie la cuenta en `services.msc` → Propiedades → Iniciar
-sesión. Los permisos sobre los tres directorios ya quedan preparados si declaró
-`ServiceAccount` en el `.psd1`.
+```powershell
+Get-NetFirewallRule -DisplayName 'EdgeGuard Node*' | Get-NetFirewallAddressFilter
+```
 
-La contraseña no pasa por el instalador, a propósito.
+con `RemoteAddress` igual a las direcciones que puso.
 
-### 8.3 Respaldos
+### Paso 14. Revisar la cuenta del servicio
 
-| Qué | Dónde | Frecuencia |
+El servicio queda registrado como `LocalSystem`. Si la política de su
+institución exige una cuenta con menos privilegios:
+
+1. Declare la cuenta en `ServiceAccount` dentro del `.psd1` y ejecute `.\install.ps1 -Mode Repair`. La etapa 08 da a esa cuenta permiso de escritura sobre las tres carpetas de datos.
+2. Cambie la cuenta en `services.msc` → `EdgeGuard DICOM Node` → Propiedades → Iniciar sesión.
+
+El servicio sigue registrado como `LocalSystem` hasta que haga el punto 2. La
+contraseña de esa cuenta no pasa por el instalador, a propósito.
+
+### Paso 15. Programar los respaldos
+
+| Qué | Dónde | Cada cuánto |
 |---|---|---|
-| Base del nodo | `DatabasePath` | Diaria |
-| Configuración | `node-install.psd1` | Al cambiar |
+| La base del nodo | `C:\ProgramData\EdgeGuard\Node\persistence\` | Diario |
+| `node-install.psd1` | La carpeta del paquete | Cada vez que cambie. Se necesita para actualizar |
 
-Los estudios de `StorageRootPath` **no se respaldan**: son copias de paso, y el
-original está en el PACS.
+Los estudios de `C:\ProgramData\EdgeGuard\Node\data` **no se respaldan**: son
+copias de paso y el original está en el PACS. El procedimiento está en el manual
+*Nodo 2. Operación y soporte*, apartado «Los respaldos».
 
-### 8.4 Entregar los manuales
+### Paso 16. Dejar los manuales en la sede
 
-Deje en la sede los dos PDF de `manuales\`, y la tarjeta impresa junto al
-servidor.
-
----
-
-## 9. Actualización
-
-```powershell
-# 1. Reemplace el .zip en data\ por el de la versión nueva, con su checksums.sha256
-# 2. Valide
-.\install.ps1 -DryRun
-# 3. Actualice
-.\install.ps1
-```
-
-El modo `Auto` detecta la instalación previa por `installed.json` y elige `Update`.
-
-**Qué sobrevive:** la base, los estudios y los registros — viven fuera de
-`InstallPath`. **Qué se reemplaza:** los binarios y `appsettings.Production.json`,
-que se regenera desde el `.psd1`.
-
-> **No edite `appsettings.Production.json` a mano.** Lo reescribe cada
-> actualización. Lo que se edita es el `.psd1`.
-
-### 9.1 Lo que una actualización NO cambia
-
-En un nodo **ya registrado**, la dirección del Hub, el AE title, los puertos y la
-carpeta de estudios **los manda la base de datos**, no el archivo de
-configuración. Cambiarlos en el `.psd1` y reinstalar no surte efecto.
-
-Es deliberado: así sobreviven al reinicio las ediciones hechas desde la consola
-del Hub. El paso 07 lo avisa cuando detecta una base previa.
-
-- **Para cambiarlos:** desde la consola del Hub.
-- **Para mover el nodo a otro Hub:** detenga el servicio y elimine la base. Se
-  pierde el historial de qué estudios se entregaron; los estudios no.
+Deje en la sede los PDF de `manuales\`, e imprima la *Nodo 3. Tarjeta de
+diagnóstico* para pegarla junto al servidor.
 
 ---
 
-## 10. Reversión y desinstalación
-
-### 10.1 Volver a la versión anterior
-
-El paso 05 deja un respaldo íntegro en `<InstallPath>.backup-<fecha>`:
-
-```powershell
-Stop-Service -Name EdgeGuardNode
-Remove-Item C:\EdgeGuard\Node -Recurse -Force
-Copy-Item C:\EdgeGuard\Node.backup-20260922-140312 C:\EdgeGuard\Node -Recurse
-Start-Service -Name EdgeGuardNode
-```
-
-### 10.2 Desinstalar
-
-```powershell
-# Quita servicio, reglas de firewall y binarios. CONSERVA los datos.
-.\bin\Uninstall-Node.ps1
-
-# Retiro definitivo: borra también base, estudios y registros.
-.\bin\Uninstall-Node.ps1 -PurgeData
-```
-
-Conservar los datos por defecto es deliberado: la desinstalación más frecuente no
-es un retiro, sino un paso de una reinstalación o de una migración de servidor.
-`-PurgeData` pide **escribir el nombre del servicio** para confirmar: una
-confirmación de una letra se contesta por reflejo.
-
----
-
-## 11. Diagnóstico de fallos
+## Si algo falla durante la instalación
 
 Cada ejecución deja su registro completo en `log\install-<fecha>.log`.
 
+### Problemas durante la instalación
+
 | Mensaje | Causa | Qué hacer |
 |---|---|---|
-| `debe ejecutarse como Administrador` | Consola sin elevar | Abrir PowerShell como Administrador |
-| `El puerto 11112 … ya lo escucha: <proceso>` | Otro programa tiene el puerto | Liberarlo, o dar otro puerto en el `.psd1` |
-| `El hash de '<archivo>' no coincide` | Zip corrupto o incompleto | Volver a copiar desde el paquete original |
-| `El paquete no trae el runtime (falta hostfxr.dll)` | Se publicó framework-dependent | Rehacer el paquete self-contained |
-| `El nombre '<host>' no resuelve` | DNS de la sede | Usar la IP del Hub, o escalar a redes |
-| `La dirección respondió, pero no como un Hub` | Proxy o portal cautivo en medio | Verificar `HubBaseUrl`; escalar a redes |
-| `El certificado del Hub no valida` | Certificado autofirmado | Instalar uno de confianza en el Hub, o usar HTTP en red privada |
-| `'DatabasePath' está dentro de 'StorageRootPath'` | Rutas mal puestas | Separar las carpetas (§5.2) |
-| `no puede estar dentro de 'InstallPath'` | Datos bajo los binarios | Moverlos fuera (§5.2) |
-| `El AE title … tiene N caracteres` | Supera los 16 de DICOM | Acortarlo |
-| `El nodo no respondió en /health/ready` | El nodo no terminó de arrancar | Ver `logs\node-bootstrap-*.log` en `InstallPath` |
-| `NO está escuchando DICOM en el puerto N` | El puerto se ocupó entre el 01 y el 10 | Ver el registro del nodo del día |
+| «la ejecución de scripts está deshabilitada en este sistema» | La política de PowerShell no deja ejecutar scripts | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` (Paso 4) |
+| «no está firmado digitalmente» | Windows marcó los archivos como descargados de internet | `Unblock-File` (Paso 2) |
+| `debe ejecutarse como Administrador` | La consola no está elevada | Paso 4 |
+| `'HubBaseUrl' sigue con el valor de ejemplo` o `'NodeName' sigue con el valor de ejemplo` | No se cambiaron los datos del ejemplo | Ponga los datos reales (Paso 3) |
+| `'HubBaseUrl' (…) no es una URL absoluta http/https` | La dirección del Hub está mal escrita | Escríbala completa, con `http://` o `https://` |
+| `'DicomPort' y 'NodeApiPort' no pueden ser el mismo puerto` | Los dos puertos coinciden | Use puertos distintos |
+| `'AeTitle' debe tener 16 caracteres o menos y no llevar espacios` | AE title demasiado largo o con espacios | Acórtelo o quite los espacios |
+| `'DatabasePath' está dentro de 'StorageRootPath'` | La base quedaría dentro de la carpeta de estudios | Sepárelas (Paso 3) |
+| `no puede estar dentro de 'InstallPath'` | Datos dentro de la carpeta del programa | Muévalos fuera (Paso 3) |
+| `Clave desconocida en el archivo de configuración` | Una clave mal escrita | Corrija el nombre |
+| `El puerto 11112 … ya lo escucha: <proceso>` | Otro programa tiene el puerto | Libérelo, o use otro puerto en el `.psd1` |
+| `La unidad … tiene … GB libres y hacen falta al menos 3 GB` | Poco espacio | Libere espacio o cambie las carpetas |
+| `El hash de '<archivo>' no coincide` | Un archivo de `data\` está dañado o incompleto | Vuelva a descomprimir el paquete original (Paso 2) |
+| `El paquete no trae el runtime (falta hostfxr.dll)` | El paquete se armó mal | Pida un paquete nuevo al proveedor |
+| `El nombre '<servidor>' no resuelve` | El DNS de la sede no conoce el nombre del Hub | Use la IP del Hub, o escale a redes |
+| `La dirección respondió, pero no como un Hub EdgeGuard` | Hay un proxy o un portal de red en medio, o la dirección no es la del Hub | Revise `HubBaseUrl`; escale a redes |
+| Aviso: `El certificado del Hub no valida` | El Hub usa un certificado que este servidor no reconoce, como uno autofirmado | El nodo no podrá conectar por HTTPS. Instale en el Hub un certificado de confianza, o use HTTP si la red entre sede y Hub es privada |
+| Aviso: `El Hub es … y el paquete del nodo …: difieren en versión mayor` | Hub y nodo de generaciones distintas | No detiene la instalación. Confirme con el proveedor que sean compatibles |
+| `'BootstrapToken' es demasiado corto` | El token de arranque está mal copiado | Déjelo vacío para que el nodo pida el suyo |
+| `No se pudo verificar el Hub en '…'` | El Hub no contesta | Revise `HubBaseUrl` y la red. Si el Hub todavía no existe, vea el apartado siguiente |
+| `El nodo no respondió en /health/ready` | El nodo no terminó de arrancar en 90 segundos | Revise `logs\node-bootstrap-*.log` dentro de `C:\EdgeGuard\Node` |
+| `El nodo arrancó pero reporta 'Unhealthy'` | Falla el disco (`storage`), la base del nodo (`database`) o el PACS (`pacs`) | La salida dice cuál. Corríjalo y repita |
+| `NO está escuchando DICOM en el puerto …` | El puerto se ocupó entre la etapa 01 y la 10 | Revise el registro del nodo del día |
+| Aviso: `El nodo no reportó registro con el Hub en 60 s` | El nodo sigue intentándolo | No detiene la instalación. Confírmelo en el Paso 9 |
 
-### 11.1 Instalar sin Hub disponible
+### Instalar sin Hub disponible
 
-Si el Hub todavía no existe o el enlace no está tendido:
+Si el Hub todavía no existe o el enlace con la sede no está tendido:
 
 ```powershell
 .\install.ps1 -SkipHubCheck
 ```
 
-El paso 04 registra el fallo como aviso y continúa, y el paso 10 no espera el
-registro. El nodo lo intentará solo cuando el Hub esté disponible.
+La etapa 04 anota el fallo como aviso y sigue, y la etapa 10 no espera el
+registro. El nodo lo intentará solo cuando el Hub esté disponible. Cuando lo
+esté, haga los Pasos 9 a 12.
 
-**Por defecto no se salta**, porque el caso común no es una instalación
-adelantada: es una URL mal escrita.
+**Por defecto no se salta**, porque el caso más común no es un Hub que falta: es
+una dirección mal escrita.
 
 ---
 
-## 12. Apéndices
+## Más adelante: actualizar, reparar, revertir y desinstalar
 
-### Apéndice A — Parámetros de `install.ps1`
+Esta parte no se usa durante la instalación. Se usa después, con el mismo
+instalador y la misma consola elevada.
+
+### Cómo decide el instalador qué hacer
+
+Por defecto (`-Mode Auto`):
+
+| Lo que encuentra | Qué hace |
+|---|---|
+| `installed.json` en `C:\EdgeGuard\Node` | `Update` |
+| El servicio existe pero no hay `installed.json` | `Update`, con un aviso |
+| Ninguno de los dos | `Install` |
+
+| Modo | Qué hace | Etapas |
+|---|---|---|
+| `Install` | Instalación nueva | Todas |
+| `Update` | Reemplaza el programa y vuelve a aplicar la configuración | Todas |
+| `Repair` | Vuelve a aplicar la configuración sin tocar el programa | Todas menos la 05 |
+
+`Repair` nunca se elige solo: se pide con `-Mode Repair`.
+
+### Actualizar a una versión nueva
+
+1. Compruebe y descomprima el paquete nuevo en una carpeta nueva, como en los Pasos 1 y 2.
+2. Copie a esa carpeta su `node-install.psd1`.
+3. Abra PowerShell como administrador en esa carpeta (Paso 4).
+4. Ensaye: `.\install.ps1 -DryRun`. **Debe ver** `Auto → Update`.
+5. Actualice, de preferencia fuera del horario de estudios: `.\install.ps1`.
+6. Repita los Pasos 8 y 9.
+
+**Qué se conserva:** la base, los estudios y los registros, que están fuera de
+`C:\EdgeGuard\Node`. **Qué se reemplaza:** el programa y
+`appsettings.Production.json`, que se vuelve a generar desde el `.psd1`.
+
+> **No edite `appsettings.Production.json` a mano.** Cada actualización lo
+> reescribe. Lo que se edita es el `.psd1`.
+
+> **Si la etapa 05 avisa de «escrituras recientes sin consolidar»**, el nodo
+> tenía trabajo en curso. No se pierde nada —la cola vive en la base y sobrevive
+> al reinicio—, pero es mejor actualizar fuera del horario de estudios.
+
+### Lo que una actualización no cambia
+
+En un nodo **ya registrado**, la dirección del Hub, el AE title, los puertos y la
+carpeta de estudios **los manda la base del nodo**, no el archivo de
+configuración. Cambiarlos en el `.psd1` y reinstalar no tiene efecto.
+
+Es a propósito: así sobreviven al reinicio los cambios hechos desde la consola
+del Hub. La etapa 07 lo avisa cuando encuentra una base previa.
+
+- **Para cambiarlos:** desde la consola del Hub.
+- **Para pasar el nodo a otro Hub:** detenga el servicio y elimine la base del nodo. Se pierde el historial de qué estudios se entregaron; los estudios no.
+
+### Si la instalación o la actualización falla: reversión automática
+
+Si algo falla **después** de la etapa 05, el instalador restaura la instalación
+anterior desde su respaldo y vuelve a arrancar el servicio. El respaldo queda en
+`C:\EdgeGuard\Node.backup-<fecha>` y no se borra.
+
+Antes de la etapa 05 no hay nada que revertir: no se tocó nada.
+
+### Volver a la versión anterior a mano
+
+La etapa 05 deja un respaldo completo en `C:\EdgeGuard\Node.backup-<fecha>`:
+
+```powershell
+Stop-Service -Name EdgeGuardNode
+Remove-Item C:\EdgeGuard\Node -Recurse -Force
+Copy-Item C:\EdgeGuard\Node.backup-<fecha> C:\EdgeGuard\Node -Recurse
+Start-Service -Name EdgeGuardNode
+```
+
+### Desinstalar
+
+Primero vea qué se borraría, sin borrar nada; después desinstale:
+
+```powershell
+.\bin\Uninstall-Node.ps1 -DryRun
+.\bin\Uninstall-Node.ps1
+```
+
+Quita el servicio, las reglas de firewall y el programa. **Conserva** la base,
+los estudios y los registros. Conservarlos es a propósito: casi siempre se
+desinstala para reinstalar o para cambiar de servidor, no para retirar el nodo.
+
+Para retirar el nodo del todo, borrando también la base, los estudios y los
+registros:
+
+```powershell
+.\bin\Uninstall-Node.ps1 -PurgeData
+```
+
+Pide **escribir el nombre del servicio** para confirmar: una confirmación de una
+letra se contesta por reflejo. `-Force` se salta esa confirmación; úselo solo en
+procedimientos automatizados.
+
+Si el servicio no se llama `EdgeGuardNode`, indíquelo con `-ServiceName`.
+
+---
+
+## Referencia
+
+### Qué trae el paquete
+
+El archivo `edgeguard-node-<versión>-instalador.zip` contiene:
+
+```
+install.ps1                    El instalador
+node-install.example.psd1      El ejemplo de configuración. Se copia como node-install.psd1
+README.md                      Referencia técnica del instalador
+version.json                   Qué versión y qué código se entregan
+bin\                           Las etapas del instalador, el módulo común y el desinstalador
+data\
+  edgeguard-node-<versión>.zip La aplicación, con todo lo que necesita para correr
+  checksums.sha256             Las huellas de lo anterior
+manuales\                      Esta guía, el manual de operación y la tarjeta
+log\                           Aquí escribe el instalador su registro
+```
+
+**Dos archivos con nombre parecido, y no son lo mismo.** No confundirlos ahorra
+media hora de diagnóstico:
+
+| Archivo | Qué es | Qué se hace con él |
+|---|---|---|
+| `edgeguard-node-<versión>-instalador.zip` | **El instalador** | Se descomprime en el servidor (Paso 2) |
+| `edgeguard-node-<versión>.zip` | **La aplicación.** Viene dentro del anterior, en `data\` | Nada: la despliega el instalador |
+
+**Las huellas se comprueban solas.** El instalador compara el paquete de `data\`
+con `checksums.sha256` antes de tocar nada, también en el ensayo. Si quiere
+comprobarlo usted:
+
+```powershell
+Get-FileHash C:\Instaladores\EdgeGuard\node\data\edgeguard-node-*.zip -Algorithm SHA256
+Get-Content C:\Instaladores\EdgeGuard\node\data\checksums.sha256
+```
+
+Los dos códigos deben coincidir. Si no coinciden, no instale: un archivo a medio
+copiar produce una instalación que parece correcta y falla al arrancar, con un
+error que no señala la causa.
+
+### Parámetros de install.ps1
 
 | Parámetro | Para qué |
 |---|---|
-| `-DryRun` | Recorre todo sin escribir |
-| `-NonInteractive` | No pregunta. Aborta listando todo lo que falte de una vez |
-| `-Mode` | `Auto` (default), `Install`, `Update`, `Repair` |
-| `-ConfigFile` | Un `.psd1` distinto del de al lado |
-| `-PackagePath` | Forzar un `.zip` concreto de `data\` |
-| `-SkipHubCheck` | Continuar aunque el Hub no responda |
-| `-InstallPath`, `-ServiceName`, `-AeTitle`, `-DicomPort`, `-NodeApiPort`, `-HubBaseUrl`, `-NodeName`, `-IpAddress` | Sobreescrituras puntuales; ganan sobre el archivo |
+| `-DryRun` | Ensayo: recorre todo sin escribir nada |
+| `-NonInteractive` | No pregunta nada. Si falta algo, se detiene y lo lista todo |
+| `-Mode` | `Auto` (por defecto), `Install`, `Update` o `Repair` |
+| `-ConfigFile` | Otro `.psd1` distinto del que está junto al instalador |
+| `-PackagePath` | Un paquete concreto de `data\` |
+| `-SkipHubCheck` | Seguir aunque el Hub no responda |
+| `-InstallPath`, `-ServiceName`, `-AeTitle`, `-DicomPort`, `-NodeApiPort`, `-HubBaseUrl`, `-NodeName`, `-IpAddress` | Cambian un valor; ganan sobre el archivo |
 
-### Apéndice B — Precedencia de la configuración
+Para instalar varias sedes sin preguntas, con un `.psd1` por sede:
 
-`parámetro de línea de comandos` > `node-install.psd1` > `valor por defecto`
+```powershell
+.\install.ps1 -NonInteractive -ConfigFile .\sedes\norte.psd1
+```
 
-El resumen dice de dónde salió cada valor. Saberlo es la mitad del trabajo cuando
-una instalación no queda como se esperaba.
+**Al terminar devuelve:** `0` si todo salió bien, `1` si se detuvo por un error
+(el registro dice en qué etapa y por qué), `2` si usted canceló en la
+confirmación.
 
-### Apéndice C — Dónde manda cada clave
+### De dónde sale cada valor
 
-Lo menos evidente del nodo, y la causa de la mayoría de las confusiones al
+`parámetro de la línea de comandos` gana sobre `node-install.psd1`, que gana sobre
+el `valor por defecto`.
+
+El resumen del instalador dice de dónde salió cada valor. Saberlo es la mitad del
+trabajo cuando una instalación no queda como se esperaba.
+
+### Dónde manda cada clave
+
+Lo menos evidente del nodo, y la causa de casi todas las confusiones al
 actualizar.
 
 | Capa | Claves | Quién manda |
 |---|---|---|
-| **A** | `ConnectionStrings`, `Diagnostics:*` | El archivo, siempre |
-| **B** | Todo `HubConnection` | El archivo en el primer arranque; la base después |
-| **C** | AE title, puerto DICOM, puerto de la API, carpeta de estudios | El archivo mientras el nodo no esté registrado; la base después |
+| **A** | `ConnectionStrings`, `Diagnostics:*`, `HubConnection:Enabled` | El archivo de configuración, siempre |
+| **B** | El resto de `HubConnection`, incluida la dirección del Hub | El archivo en el primer arranque; después, la base del nodo |
+| **C** | AE title, puerto DICOM, puerto de la API y carpeta de estudios | El archivo mientras el nodo no esté registrado; después, la base del nodo |
 
-En las capas B y C, «después» significa «desde que el nodo tiene credencial del
-Hub». Ver §9.1.
+En las capas B y C, «después» quiere decir «desde que el nodo tiene credencial
+del Hub». Vea [Lo que una actualización no cambia](#lo-que-una-actualización-no-cambia).
 
-### Apéndice D — Los dos puertos
+### Los dos puertos
 
-| Puerto | Default | Quién lo usa | Regla de firewall |
+| Puerto | Por defecto | Quién lo usa | Regla de firewall |
 |---|---|---|---|
 | DICOM | 11112 | Las modalidades, para enviar estudios | `EdgeGuard Node - DICOM SCP` |
-| API | 5120 | El Hub, para empujar configuración | `EdgeGuard Node - API` |
+| API | 5120 | El Hub, para enviar la configuración. También responde `/health/ready` | `EdgeGuard Node - API` |
 
-Ambas reglas se recrean en cada ejecución del instalador. Cambiar un puerto y
-dejar la regla vieja dejaría el puerto nuevo cerrado y el viejo abierto sin nada
-detrás: los dos errores a la vez.
+Las dos reglas se vuelven a crear en cada ejecución del instalador. Si se cambia
+un puerto y se deja la regla vieja, el puerto nuevo queda cerrado y el viejo
+abierto sin nada detrás: los dos errores a la vez.
 
-### Apéndice E — Comprobaciones rápidas
+### El token de arranque
+
+Para registrarse, el nodo necesita un permiso de un solo uso del Hub: el *token
+de arranque*.
+
+- **Con `BootstrapToken` vacío** (lo normal): el nodo lo pide solo al Hub al arrancar (`POST /api/edge/token`). Ese token vale 5 minutos y se usa una vez.
+- **Con `BootstrapToken` relleno:** el nodo usa el que usted le dé. Lo emite un administrador desde el Hub (`POST /api/nodes/bootstrap-tokens`).
+
+Si usa un token emitido a mano, quien ejecuta el instalador lo ve en claro en
+`node-install.psd1`. Como se usa una sola vez, el riesgo es acotado; si aun así
+no es aceptable, déjelo vacío.
+
+El instalador solo revisa que el token tenga el formato correcto. No lo prueba
+contra el Hub, porque probarlo lo gastaría.
+
+### Comprobaciones rápidas
 
 ```powershell
-Get-Service -Name EdgeGuardNode                              # ¿corre?
-Invoke-RestMethod http://localhost:5120/health/ready         # ¿está sano?
-Get-NetTCPConnection -LocalPort 11112 -State Listen          # ¿recibe DICOM?
+Get-Service -Name EdgeGuardNode                                   # ¿corre?
+Invoke-RestMethod http://localhost:5120/health/ready              # ¿está sano?
+Get-NetTCPConnection -LocalPort 11112 -State Listen               # ¿recibe DICOM?
 Get-Content C:\EdgeGuard\Node\installed.json | ConvertFrom-Json   # ¿qué versión?
-Get-NetFirewallRule -DisplayName 'EdgeGuard Node*'           # ¿puertos abiertos?
+Get-NetFirewallRule -DisplayName 'EdgeGuard Node*'                # ¿puertos abiertos?
 ```
 
 ---
@@ -554,6 +729,7 @@ Get-NetFirewallRule -DisplayName 'EdgeGuard Node*'           # ¿puertos abierto
 | Campo | Valor |
 |---|---|
 | Procedimiento | Instalación de un nodo EdgeGuard en el servidor de una sede |
-| Aplica a | `setup\node\install.ps1` |
-| Requiere | Consola elevada en el servidor de la sede |
-| Documento relacionado | *Nodo: operación, diagnóstico y soporte* |
+| Aplica a | `install.ps1` del paquete del nodo |
+| Requiere | Un Hub instalado y accesible; consola elevada en el servidor de la sede |
+| Documentos del mismo paquete | *Nodo 2. Operación y soporte* y *Nodo 3. Tarjeta de diagnóstico* |
+| Revisión | 2.0 — 2026-12-16 |

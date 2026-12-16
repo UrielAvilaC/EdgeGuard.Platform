@@ -218,7 +218,7 @@ la base, el respaldo de llaves y configuración, y la contraseña del rol de
 PostgreSQL.
 
 1. **Prepare un servidor nuevo** con Windows Server y acceso a PostgreSQL, según
-   los prerrequisitos del manual de instalación.
+   el apartado «Antes de empezar» de la guía *1. Instalación*.
 
 2. **Restaure la base de datos** desde el respaldo, sobre una base
    `edgeguard_hub` recién creada.
