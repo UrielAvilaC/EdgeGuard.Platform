@@ -23,7 +23,7 @@
       · Todo script lleva BOM y parsea.
 
     Y al final audita lo que va a viajar: ni configuración de sede, ni certificados,
-    ni bases de datos, ni el appsettings.Development.json del Hub, tampoco dentro del
+    ni bases de datos, ni símbolos (.pdb), ni appsettings.Development.json, tampoco dentro del
     paquete sellado.
 
     Escribe también <paquete>.sha256 con el hash del zip de entrega, para comunicarlo
@@ -85,6 +85,13 @@ $Manifiesto = Join-Path $CommonPath 'version.json'
 # Una sola tabla: lo que distingue la entrega del Hub de la del nodo cabe aquí.
 # Nada que no esté nombrado se copia.
 # ─────────────────────────────────────────────────────────────────────────────
+# Dentro de cualquier paquete sellado, motivo para abortar (comodines de -like). Los
+# .pdb los separa Seal-Version.ps1 y appsettings.Development.json lo excluye cada
+# .csproj: esto es la red por si alguno de los dos falla. En el Hub, el de desarrollo
+# lleva la cadena de conexión y el secreto JWT de desarrollo; en el nodo, un Hub en
+# localhost.
+$ProhibidoEnPaqueteComun = @('*.pdb', 'appsettings.Development*.json')
+
 $Entregables = @{
     Hub = @{
         Carpeta   = 'hub'
@@ -93,9 +100,7 @@ $Entregables = @{
         Manuales  = Join-Path $SetupPath 'manuales'
         # Archivos opcionales de data\ que también se firman y se entregan
         Anexos    = @('dotnet-hosting-*.exe')
-        # Dentro del paquete sellado: motivo para abortar
-        ProhibidoEnPaquete = @('appsettings.Development.json')
-        AvisoEnPaquete     = @()
+        ProhibidoEnPaquete = $ProhibidoEnPaqueteComun
     }
     Node = @{
         Carpeta   = 'node'
@@ -103,9 +108,7 @@ $Entregables = @{
         Ejemplo   = 'node-install.example.psd1'
         Manuales  = Join-Path $SetupPath 'node\manuales'
         Anexos    = @()
-        ProhibidoEnPaquete = @()
-        # Sin secretos (se revisó), pero un entorno Development no tiene sitio en una sede
-        AvisoEnPaquete     = @('appsettings.Development.json')
+        ProhibidoEnPaquete = $ProhibidoEnPaqueteComun
     }
 }
 
@@ -453,14 +456,14 @@ function Assert-Auditoria {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($Fuentes.Zip)
     try {
         foreach ($e in $zip.Entries) {
-            $nombre = ($e.FullName -split '/')[-1]
+            # ZipFile de .NET Framework (el de PS 5.1) escribe las rutas con '\':
+            # separar solo por '/' dejaba sin auditar todo lo que no está en la raíz.
+            $nombre = ($e.FullName -split '[\\/]')[-1]
             if (-not $nombre) { continue }
 
-            if ($Def.ProhibidoEnPaquete -contains $nombre -or (Test-NombreProhibido -Nombre $nombre)) {
+            $prohibido = @($Def.ProhibidoEnPaquete | Where-Object { $nombre -like $_ }).Count -gt 0
+            if ($prohibido -or (Test-NombreProhibido -Nombre $nombre)) {
                 $hallazgos.Add("$($Fuentes.NombreZip) → $($e.FullName)")
-            }
-            elseif ($Def.AvisoEnPaquete -contains $nombre) {
-                Write-Aviso "$($Fuentes.NombreZip) lleva $($e.FullName): sin secretos, pero no hace falta en una sede."
             }
         }
     }
@@ -470,7 +473,7 @@ function Assert-Auditoria {
         $texto = ($hallazgos | ForEach-Object { "      · $_" }) -join "`n"
         throw "La auditoría encontró archivos que no deben llegar a un cliente:`n$texto"
     }
-    Write-Detalle "auditoría: sin configuración de sede, certificados, bases de datos ni registros"
+    Write-Detalle "auditoría: sin configuración de sede, certificados, bases de datos, registros, símbolos ni configuración de desarrollo"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
