@@ -72,7 +72,8 @@ public sealed class StudyCompletionWatcherService(
         }
     }
 
-    private async Task DetectCompletedStudiesAsync(CancellationToken ct)
+    // internal: las pruebas del nodo ejercen un ciclo de detección sin arrancar el servicio.
+    internal async Task DetectCompletedStudiesAsync(CancellationToken ct)
     {
         using var scanActivity = PersistenceActivitySource.StartCompletionScan();
 
@@ -178,8 +179,14 @@ public sealed class StudyCompletionWatcherService(
                 study.TotalSizeBytes / (1024.0 * 1024.0));
         }
 
+        // Mismo SaveChanges que el estado del estudio: ver WorklistCompletion.
+        var closedOrders = await WorklistCompletion.StageCloseAsync(
+            ctx, ready.Select(s => s.AccessionNumber), now, ct);
+
         await ctx.SaveChangesAsync(ct);
         scanActivity?.SetStatus(ActivityStatusCode.Ok);
-        logger.LogDebug("Marked {Count} studies as Completed", ready.Count);
+        logger.LogDebug(
+            "Marked {Count} studies as Completed; {ClosedOrders} worklist order(s) closed",
+            ready.Count, closedOrders);
     }
 }

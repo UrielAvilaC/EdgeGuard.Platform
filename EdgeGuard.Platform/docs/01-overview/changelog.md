@@ -16,6 +16,12 @@ All notable changes to EdgeGuard Platform are documented here. This file follows
 - **Live HL7 listener reconfiguration** — Changing `hl7.tcp_port` / `hl7.tcp_enabled` via the settings API now **reloads config and rebinds the listener on demand** (explicit restart, no host restart), with port validation and a confirmation response (`{ applied, port, running }`). Backed by a re-entrant `Hl7TcpListener` + `IRuntimeConfigReloader`.
 
 ### fixed
+- **La worklist seguía ofreciendo órdenes ya completadas** — En el nodo, una orden quedaba en
+  `pending` para siempre: nada la cerraba al recibirse el estudio, así que la modalidad la
+  seguía viendo en el C-FIND de MWL y el técnico podía adquirir dos veces sobre la misma
+  orden. Ahora, cuando el nodo marca el estudio como completado, la orden con el mismo número
+  de acceso pasa a `completed` en la misma transacción y deja de mostrarse. Un reenvío de la
+  orden desde el HIS no la reabre. Sin migración: la columna `status` ya existía.
 - **System settings were never persisted** — `SystemSettingsService.SetAsync` (and `SeedDefaultsAsync`) updated the tracked entity but never committed (no `SaveChanges`/UnitOfWork), so changing any setting via the API/UI silently had no effect. Now commits via `IUnitOfWork`. *(Found during outbox/hot-reload end-to-end verification.)*
 
 ### renamed
