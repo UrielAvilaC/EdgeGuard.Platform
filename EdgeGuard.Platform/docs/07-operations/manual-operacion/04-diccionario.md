@@ -183,6 +183,9 @@ locales. Es la confusión más común al leer registros (apartado 5.2).
 
 #### Durante la instalación
 
+La lista completa, etapa por etapa, está en la guía *1. Instalación*, apartado
+«Si algo falla durante la instalación». Estos son los más frecuentes:
+
 | Mensaje | Qué significa | Dónde se resuelve |
 |---|---|---|
 | `El puerto 80 ya está reservado en IIS por: 'Default Web Site'…` | Otro sitio de IIS tiene el puerto que el Hub necesita | Elimine ese binding o dé al Hub otro puerto. Detenerlo no basta |
@@ -214,3 +217,4 @@ locales. Es la confusión más común al leer registros (apartado 5.2).
 | El HIS recibe un rechazo (NACK) | El mensaje llegó pero no se pudo procesar | Apartado 4.7 |
 | Estudio detenido en *Enviando* | El PACS no está recibiendo | Apartado 4.5 |
 | Nodo *fuera de línea* | Ese sitio no está comunicando | Apartado 4.3 |
+| La consola falla al guardar o asignar; el registro de IIS muestra `405` en `PUT` o `DELETE` | El módulo WebDAV de IIS intercepta esas peticiones antes de que lleguen al Hub | Apartado 4.14 |

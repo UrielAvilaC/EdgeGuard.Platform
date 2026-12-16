@@ -58,19 +58,21 @@ $Manuales = @(
     @{
         Id        = 'instalacion'
         Source    = Join-Path $DocsPath 'runbook-instalacion-hub.md'
-        Output    = 'Instalacion-y-puesta-en-marcha.pdf'
-        Title     = 'Instalación y puesta en marcha'
-        Subtitle  = 'Procedimiento completo de instalación del Hub EdgeGuard sobre Windows Server e IIS, desde la preparación del servidor hasta la verificación funcional.'
+        # El número al frente del nombre es el orden de lectura: el cliente
+        # abre la carpeta y ve por dónde empezar sin leer nada más.
+        Output    = '1-Instalacion.pdf'
+        Title     = 'Hub EdgeGuard · 1. Instalación'
+        Subtitle  = 'Instalación del Hub EdgeGuard sobre Windows Server e IIS, paso a paso y en el orden en que se ejecuta: antes de empezar, instalación, verificación y después de instalar. Al final, problemas, actualización y referencia.'
         # El pie es lo único que se repite en cada hoja. Chromium no sabe
         # excluir la portada del encabezado y el pie, así que se usa uno solo y
         # se carga en él la orientación: qué manual es y en qué página va.
-        Footer    = 'EdgeGuard Platform &middot; Instalación y puesta en marcha'
-        Version   = '1.2'
-        IssueDate = '7 de septiembre de 2026'
+        Footer    = 'EdgeGuard Platform &middot; Hub &middot; 1. Instalación'
+        Version   = '2.0'
+        IssueDate = '16 de diciembre de 2026'
         # El índice escrito a mano en el Markdown se retira: el PDF arma el suyo
         # con los encabezados reales, y así no puede quedarse desfasado.
         SkipSections = @('Índice')
-        CoverNote = 'Este manual se usa una sola vez, durante la instalación. Para la operación diaria, el diagnóstico de fallas y los respaldos, consulte <strong>Operación, diagnóstico y soporte</strong>, que se entrega en este mismo paquete.'
+        CoverNote = 'Empiece aquí. El orden de instalación de la plataforma es: primero la base de datos PostgreSQL, que entrega el DBA; después el Hub, con esta guía; y al final los nodos de cada sede, con su propia guía. Siga los pasos en orden. Para la operación diaria, los respaldos y el diagnóstico, consulte <strong>2. Operación y soporte</strong>, que se entrega en este mismo paquete.'
     }
 
     @{
@@ -84,25 +86,25 @@ $Manuales = @(
             Join-Path $DocsPath 'manual-operacion\04-diccionario.md'
             Join-Path $DocsPath 'manual-operacion\05-apendices.md'
         )
-        Output    = 'Operacion-diagnostico-y-soporte.pdf'
-        Title     = 'Operación, diagnóstico y soporte'
-        Subtitle  = 'Revisión diaria, mantenimiento, respaldos y guía de diagnóstico del Hub EdgeGuard. El manual de consulta permanente.'
-        Footer    = 'EdgeGuard Platform &middot; Operación, diagnóstico y soporte'
-        Version   = '1.0'
-        IssueDate = '7 de septiembre de 2026'
+        Output    = '2-Operacion-y-soporte.pdf'
+        Title     = 'Hub EdgeGuard · 2. Operación y soporte'
+        Subtitle  = 'Revisión diaria, mantenimiento y respaldos, diagnóstico por síntoma y referencia del Hub EdgeGuard. El manual de consulta permanente.'
+        Footer    = 'EdgeGuard Platform &middot; Hub &middot; 2. Operación y soporte'
+        Version   = '1.1'
+        IssueDate = '16 de diciembre de 2026'
         SkipSections = @()
-        CoverNote = 'Este es el manual que se consulta durante la operación. Está ordenado por síntoma: busque lo que le reportaron, no lo que cree que falló. Para instalar o reinstalar el Hub, consulte <strong>Instalación y puesta en marcha</strong>.'
+        CoverNote = 'Este es el manual que se consulta una vez instalado el Hub. Va en el orden en que se usa: revisión diaria, mantenimiento y respaldos, problemas y referencia. Los problemas están ordenados por síntoma: busque lo que le reportaron, no lo que cree que falló. Para instalar, actualizar o desinstalar el Hub, consulte <strong>1. Instalación</strong>.'
     }
 
     @{
         Id       = 'tarjeta'
         Source   = @( Join-Path $DocsPath 'manual-operacion\tarjeta.md' )
-        Output   = 'Tarjeta-de-diagnostico-y-escalamiento.pdf'
-        Title    = 'Diagnóstico y escalamiento'
+        Output   = '3-Tarjeta-de-diagnostico.pdf'
+        Title    = 'Hub · 3. Tarjeta de diagnóstico y escalamiento'
         Subtitle = ''
-        Footer   = 'EdgeGuard Platform &middot; extracto de <em>Operación, diagnóstico y soporte</em>'
-        Version  = '1.0'
-        IssueDate = '7 de septiembre de 2026'
+        Footer   = 'EdgeGuard Platform &middot; Hub &middot; extracto de <em>2. Operación y soporte</em>'
+        Version  = '1.1'
+        IssueDate = '16 de diciembre de 2026'
         SkipSections = @()
         CoverNote = ''
         # Dos hojas para imprimir y pegar junto al servidor: plantilla propia,
@@ -119,17 +121,17 @@ $Manuales = @(
     @{
         Id        = 'instalacion-nodo'
         Source    = Join-Path $DocsPath 'runbook-instalacion-nodo.md'
-        Output    = 'Nodo-Instalacion-y-puesta-en-marcha.pdf'
+        Output    = 'Nodo-1-Instalacion.pdf'
         OutputDir = $ManualesNodoPath
-        Title     = 'Nodo EdgeGuard: instalación y puesta en marcha'
-        Subtitle  = 'Procedimiento completo de instalación de un nodo EdgeGuard como servicio de Windows en el servidor de una sede, desde la preparación hasta la verificación funcional.'
-        Footer    = 'EdgeGuard Platform &middot; Nodo: instalación y puesta en marcha'
-        Version   = '1.0'
-        IssueDate = '22 de septiembre de 2026'
+        Title     = 'Nodo EdgeGuard · 1. Instalación'
+        Subtitle  = 'Instalación de un nodo EdgeGuard como servicio de Windows en el servidor de una sede, paso a paso y en el orden en que se ejecuta: antes de empezar, instalación, verificación y después de instalar. Al final, problemas, actualización y referencia.'
+        Footer    = 'EdgeGuard Platform &middot; Nodo &middot; 1. Instalación'
+        Version   = '2.0'
+        IssueDate = '16 de diciembre de 2026'
         # El índice escrito a mano en el Markdown se retira: el PDF arma el suyo
         # con los encabezados reales, y así no puede quedarse desfasado.
         SkipSections = @('Índice')
-        CoverNote = 'Este manual se usa una sola vez, durante la instalación, y lo ejecuta personal técnico con consola elevada en el servidor de la sede. Para la revisión diaria, el diagnóstico de fallas y los respaldos, consulte <strong>Nodo: operación, diagnóstico y soporte</strong>, que se entrega en este mismo paquete.'
+        CoverNote = 'Empiece aquí. El nodo se instala al final: primero la base de datos del Hub, después el Hub, y solo entonces los nodos. Necesita un Hub ya instalado y accesible desde la sede. Esta guía la ejecuta personal técnico con consola elevada en el servidor de la sede. Para la revisión diaria y el diagnóstico, consulte <strong>Nodo 2. Operación y soporte</strong>, que se entrega en este mismo paquete.'
     }
 
     @{
@@ -139,13 +141,13 @@ $Manuales = @(
             Join-Path $DocsPath 'manual-nodo\02-diagnostico-y-soporte.md'
             Join-Path $DocsPath 'manual-nodo\03-diccionario-y-apendices.md'
         )
-        Output    = 'Nodo-Operacion-diagnostico-y-soporte.pdf'
+        Output    = 'Nodo-2-Operacion-y-soporte.pdf'
         OutputDir = $ManualesNodoPath
-        Title     = 'Nodo EdgeGuard: operación, diagnóstico y soporte'
-        Subtitle  = 'Revisión diaria, guía de diagnóstico por síntoma y escalamiento del nodo EdgeGuard instalado en la sede. El manual de consulta permanente.'
-        Footer    = 'EdgeGuard Platform &middot; Nodo: operación, diagnóstico y soporte'
-        Version   = '1.0'
-        IssueDate = '22 de septiembre de 2026'
+        Title     = 'Nodo EdgeGuard · 2. Operación y soporte'
+        Subtitle  = 'Revisión diaria, mantenimiento y respaldos, diagnóstico por síntoma, escalamiento y referencia del nodo EdgeGuard instalado en la sede. El manual de consulta permanente.'
+        Footer    = 'EdgeGuard Platform &middot; Nodo &middot; 2. Operación y soporte'
+        Version   = '1.1'
+        IssueDate = '16 de diciembre de 2026'
         SkipSections = @()
         CoverNote = 'Este manual es para quien está a cargo del equipo de imagen en la sede. No hace falta saber de sistemas: cada apartado empieza por lo que se ve y termina en qué hacer o a quién llamar. Está ordenado por síntoma — busque lo que le reportaron, no lo que cree que falló.'
     }
@@ -153,13 +155,13 @@ $Manuales = @(
     @{
         Id       = 'tarjeta-nodo'
         Source   = @( Join-Path $DocsPath 'manual-nodo\tarjeta.md' )
-        Output   = 'Nodo-Tarjeta-de-diagnostico-y-escalamiento.pdf'
+        Output   = 'Nodo-3-Tarjeta-de-diagnostico.pdf'
         OutputDir = $ManualesNodoPath
-        Title    = 'Nodo: diagnóstico y escalamiento'
+        Title    = 'Nodo · 3. Tarjeta de diagnóstico y escalamiento'
         Subtitle = ''
-        Footer   = 'EdgeGuard Platform &middot; extracto de <em>Nodo: operación, diagnóstico y soporte</em>'
-        Version  = '1.0'
-        IssueDate = '22 de septiembre de 2026'
+        Footer   = 'EdgeGuard Platform &middot; Nodo &middot; extracto de <em>Nodo 2. Operación y soporte</em>'
+        Version  = '1.1'
+        IssueDate = '16 de diciembre de 2026'
         SkipSections = @()
         CoverNote = ''
         Template = 'plantilla-tarjeta.html'

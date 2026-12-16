@@ -6,9 +6,22 @@ momento a partir del Markdown del repositorio.
 
 | Archivo | Qué es | Fuente |
 |---|---|---|
-| `Instalacion-y-puesta-en-marcha.pdf` | Procedimiento de instalación, de la preparación del servidor a la verificación funcional. Se usa una sola vez. | `docs/07-operations/runbook-instalacion-hub.md` |
-| `Operacion-diagnostico-y-soporte.pdf` | Revisión diaria, mantenimiento, respaldos, triage, lectura de registros, diccionario y apéndices. El manual de consulta permanente. | `docs/07-operations/manual-operacion/0*.md` |
-| `Tarjeta-de-diagnostico-y-escalamiento.pdf` | Dos hojas para imprimir y pegar junto al servidor. Extracto del manual de operación, sin contenido propio. | `docs/07-operations/manual-operacion/tarjeta.md` |
+| `1-Instalacion.pdf` | La guía de instalación, en orden estricto de ejecución: antes de empezar, pasos numerados, verificación y después de instalar. Al final, problemas de instalación, actualización, reparación, reversión, desinstalación y referencia. **Es el documento por el que se empieza.** | `docs/07-operations/runbook-instalacion-hub.md` |
+| `2-Operacion-y-soporte.pdf` | Revisión diaria, mantenimiento y respaldos, diagnóstico por síntoma, registros, diccionario y apéndices. El manual de consulta permanente. | `docs/07-operations/manual-operacion/0*.md` |
+| `3-Tarjeta-de-diagnostico.pdf` | Dos hojas para imprimir y pegar junto al servidor. Extracto del manual de operación, sin contenido propio. | `docs/07-operations/manual-operacion/tarjeta.md` |
+
+**El número al frente del nombre es el orden de lectura.** El cliente abre la
+carpeta `manuales\` y ve por dónde empezar sin abrir nada. Los del nodo siguen la
+misma regla con el prefijo `Nodo-`. Si se agrega un manual, se le da el número
+que le toca en ese orden.
+
+**La guía de instalación tiene una forma fija, y conviene sostenerla al
+editarla:** primero lo que debe existir; después pasos numerados en el orden real
+de ejecución, cada uno con qué hacer, qué debe verse y a qué problema ir si no;
+después «La instalación terminó cuando…» y «Después de instalar». Lo que no se
+usa al instalar —diagnóstico, actualización, desinstalación, referencia— va al
+final, nunca en medio. La versión anterior mezclaba todo en fases de gestión de
+cambios y el cliente la leía «revuelta».
 
 > **Sin datos de contacto, por decisión.** El apéndice B y la tarjeta clasifican
 > la falla y dicen a qué especialidad corresponde, pero no llevan teléfonos,

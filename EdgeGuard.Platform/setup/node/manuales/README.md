@@ -11,9 +11,16 @@ saber de sistemas.
 
 | Archivo | Qué es | Fuente |
 |---|---|---|
-| `Nodo-Instalacion-y-puesta-en-marcha.pdf` | Procedimiento de instalación, de la preparación del servidor a la verificación funcional. Se usa una sola vez y lo ejecuta personal técnico. | `docs/07-operations/runbook-instalacion-nodo.md` |
-| `Nodo-Operacion-diagnostico-y-soporte.pdf` | Revisión diaria, diagnóstico por síntoma, respaldos, diccionario y apéndices. El manual de consulta permanente. | `docs/07-operations/manual-nodo/0*.md` |
-| `Nodo-Tarjeta-de-diagnostico-y-escalamiento.pdf` | Dos hojas para imprimir y pegar junto al servidor de la sede. Extracto del manual, sin contenido propio. | `docs/07-operations/manual-nodo/tarjeta.md` |
+| `Nodo-1-Instalacion.pdf` | La guía de instalación, en orden estricto de ejecución. Empieza exigiendo un Hub instalado y accesible. Al final, problemas, actualización, reparación, reversión, desinstalación y referencia. Lo ejecuta personal técnico. **Es el documento por el que se empieza.** | `docs/07-operations/runbook-instalacion-nodo.md` |
+| `Nodo-2-Operacion-y-soporte.pdf` | Revisión diaria, mantenimiento y respaldos, diagnóstico por síntoma, escalamiento, diccionario y apéndices. El manual de consulta permanente. | `docs/07-operations/manual-nodo/0*.md` |
+| `Nodo-3-Tarjeta-de-diagnostico.pdf` | Dos hojas para imprimir y pegar junto al servidor de la sede. Extracto del manual, sin contenido propio. | `docs/07-operations/manual-nodo/tarjeta.md` |
+
+El número del nombre es el orden de lectura, igual que en los del Hub.
+
+**Los capítulos del manual de operación son H2, no H1.** El generador toma el
+primer H1 del documento como portada y lo descarta, y el índice del PDF solo
+recoge H2 y H3. Con capítulos en H1, el primero desaparecía y ninguno salía en
+el índice.
 
 **Dos destinatarios, dos registros.** El de instalación va dirigido a quien
 despliega: asume consola elevada, habla de puertos y de rutas, y cierra con la
