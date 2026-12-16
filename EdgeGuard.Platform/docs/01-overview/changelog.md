@@ -32,6 +32,30 @@ All notable changes to EdgeGuard Platform are documented here. This file follows
 
 ---
 
+## v1.5.1 — 2026-12-16
+
+Corrige la consola del Hub en servidores con WebDAV y limpia lo que viaja al cliente. No
+tiene migraciones: se instala sobre la 1.5.0 sin respaldo adicional al de rutina.
+
+### fixed
+- **La consola fallaba al asignar PACS o editar servidores en servidores con WebDAV** — En
+  un IIS con la característica WebDAV Publishing, el módulo WebDAV respondía `405` a `PUT` y
+  `DELETE` antes de que llegaran a la API, y el Hub no registraba nada. El `web.config` del
+  Hub quita ahora `WebDAVModule` y su handler **solo en su sitio**; no hace falta ni
+  conviene desinstalar WebDAV del servidor.
+
+### changed
+- **El paquete ya no lleva símbolos de depuración (`.pdb`) ni `appsettings.Development.json`.**
+  Los símbolos se conservan aparte, ligados a la versión, para poder ubicar en el código una
+  traza reportada por una sede. La auditoría de la entrega rechaza ambos en cualquier carpeta
+  del paquete.
+- **El instalador del Hub comprueba en su verificación final** que WebDAV no atienda el
+  sitio, y se detiene con el remedio si lo atiende.
+- **Manuales reestructurados** en el orden real de instalación, con lenguaje más sencillo y
+  numerados en el orden en que se leen.
+
+---
+
 ## v1.5.0 — 2026-12-09
 
 > **Antes de actualizar el Hub: respaldo completo de la base.** La migración de esta
