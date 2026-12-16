@@ -38,6 +38,7 @@ public class HubDbContext : DbContext
     public DbSet<Study> Studies => Set<Study>();
     public DbSet<StudySeries> StudySeries => Set<StudySeries>();
     public DbSet<StudyStatusAudit> StudyStatusAudits => Set<StudyStatusAudit>();
+    public DbSet<StudyPacsDelivery> StudyPacsDeliveries => Set<StudyPacsDelivery>();
     public DbSet<HealthCheckRecord>   HealthCheckRecords  => Set<HealthCheckRecord>();
     public DbSet<NodeTelemetryRecord> NodeTelemetryRecords => Set<NodeTelemetryRecord>();
     public DbSet<PacsCEchoResult>     PacsCEchoResults    => Set<PacsCEchoResult>();

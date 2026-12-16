@@ -68,6 +68,44 @@ public sealed class StudyInfrastructureService(
             SentToPacsAt        = study.SentToPacsAt,
             PacsSendAttempts    = study.PacsSendAttempts,
             PacsSendLastError   = study.PacsSendLastError,
+
+            Destinations           = await BuildDestinationsAsync(study, node, ct),
+            FailedDestinationCount = study.FailedPacsDeliveryCount,
         };
+    }
+
+    /// <summary>
+    /// Una fila por entrega, con el nombre actual del PACS y la alcanzabilidad del par
+    /// (nodo de origen, PACS). Los destinos son pocos —los PACS asignados al nodo—, así que
+    /// se resuelven uno a uno.
+    /// </summary>
+    private async Task<IReadOnlyList<StudyPacsDeliveryDto>> BuildDestinationsAsync(
+        Study study, Node? node, CancellationToken ct)
+    {
+        var assignments = node?.GetActivePacsAssignments().ToList() ?? [];
+        var result = new List<StudyPacsDeliveryDto>(study.PacsDeliveries.Count);
+
+        foreach (var delivery in study.PacsDeliveries.OrderBy(d => d.CreatedAt))
+        {
+            var pacs = delivery.PacsId is not null
+                ? await pacsRepository.GetByIdAsync(delivery.PacsId, ct)
+                : null;
+            var assignment = assignments.FirstOrDefault(a => a.PacsId == delivery.PacsId);
+
+            result.Add(new StudyPacsDeliveryDto
+            {
+                PacsId = delivery.PacsId,
+                PacsName = pacs?.Name,
+                AeTitle = delivery.PacsAeTitle ?? pacs?.AeTitle.Value,
+                Status = delivery.Status.ToString(),
+                Attempts = delivery.Attempts,
+                LastError = delivery.LastError,
+                SentAt = delivery.SentAt,
+                UpdatedAt = delivery.UpdatedAt,
+                Reachable = assignment?.LastCEchoAt is not null ? assignment.LastCEchoSuccess : null,
+            });
+        }
+
+        return result;
     }
 }

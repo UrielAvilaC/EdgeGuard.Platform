@@ -405,23 +405,24 @@ public sealed class EdgeNodeService(
             return null;
         }
 
-        switch (request.Status)
+        var reports = await PacsDeliveryReportMapper.MapAsync(
+            request,
+            async (ae, token) => (await pacsRepository.GetByAeTitleAsync(ae, token))?.Id,
+            ct);
+        if (reports is null)
         {
-            case nameof(StudyStatus.Sending):
-                study.MarkSendingToPacs();
-                break;
-            case nameof(StudyStatus.SentToPacs):
-                study.MarkSentToPacs();
-                break;
-            case nameof(StudyStatus.Failed):
-                study.MarkFailed(request.Error ?? "PACS send failed");
-                break;
-            default:
-                logger.LogWarning(
-                    "Unsupported PACS status '{Status}' for study {StudyUid} from node {NodeId} — ignored",
-                    request.Status, request.StudyInstanceUid, request.NodeId);
-                return null;
+            logger.LogWarning(
+                "Unsupported PACS status '{Status}' for study {StudyUid} from node {NodeId} — ignored",
+                request.Status, request.StudyInstanceUid, request.NodeId);
+            return null;
         }
+
+        if (reports.Count > 0)
+            study.ApplyPacsDeliveryReports(request.NodeId, reports);
+        else
+            // Sin destino identificable (el nodo no resolvió ninguno): no hay entrega que
+            // registrar, pero el estudio no puede quedar «en cola» para siempre.
+            study.MarkFailed(request.Error ?? "PACS send failed");
 
         await studyRepository.UpdateAsync(study, ct);
         await unitOfWork.SaveChangesAsync(ct);

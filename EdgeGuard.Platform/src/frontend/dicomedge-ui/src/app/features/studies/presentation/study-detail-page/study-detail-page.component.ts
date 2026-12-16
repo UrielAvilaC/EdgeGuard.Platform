@@ -40,6 +40,7 @@ import { StudiesApiService } from '../../infrastructure/studies-api.service';
 import { StudyStatusTimeline } from '../study-status-timeline/study-status-timeline.component';
 import { StudyReportPanel } from '../study-report-panel/study-report-panel.component';
 import { StudyRequeueDialog, StudyRequeueDialogData } from '../study-requeue-dialog/study-requeue-dialog.component';
+import { toPacsDestinationView } from './pacs-destination-view';
 
 const STATUS_TRANSITION_OPTIONS: DropdownOption<string>[] = [
   { value: 'Completed', label: 'Completado' },
@@ -149,13 +150,12 @@ export default class StudyDetailPage {
     }
   });
 
-  /** Tailwind dot color for the PACS destination, derived from the last C-ECHO result. */
-  protected readonly pacsDotClass = computed(() => {
-    const reachable = this.infra()?.pacsReachable;
-    if (reachable === true) return 'bg-emerald-500';
-    if (reachable === false) return 'bg-red-500';
-    return 'bg-gray-300 dark:bg-gray-600';
-  });
+  /** Un renglón por PACS al que se envió el estudio (ADR-003). */
+  protected readonly pacsDestinations = computed(() =>
+    (this.infra()?.destinations ?? []).map(toPacsDestinationView));
+
+  /** Destinos que fallaron aunque el estudio haya llegado a otro PACS. */
+  protected readonly failedDestinations = computed(() => this.infra()?.failedDestinationCount ?? 0);
 
   protected goBack(): void {
     this.router.navigate(['/studies']);

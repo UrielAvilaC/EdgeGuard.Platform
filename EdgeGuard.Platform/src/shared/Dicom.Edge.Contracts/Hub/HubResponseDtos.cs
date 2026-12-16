@@ -208,6 +208,31 @@ public sealed record StudyInfrastructureDto
     public DateTime? SentToPacsAt { get; init; }
     public int PacsSendAttempts { get; init; }
     public string? PacsSendLastError { get; init; }
+
+    // ── Entregas por destino (ADR-003) ──
+    /// <summary>Una fila por PACS al que se envió el estudio. Vacía en estudios anteriores a la 1.6.</summary>
+    public IReadOnlyList<StudyPacsDeliveryDto> Destinations { get; init; } = [];
+
+    /// <summary>Destinos cuyo último intento falló, aunque el estudio haya llegado a otro PACS.</summary>
+    public int FailedDestinationCount { get; init; }
+}
+
+/// <summary>Estado del envío de un estudio a un PACS destino.</summary>
+public sealed record StudyPacsDeliveryDto
+{
+    public string? PacsId { get; init; }
+    /// <summary>Nombre actual del PACS en el Hub; null si ya no existe.</summary>
+    public string? PacsName { get; init; }
+    /// <summary>AE al momento del envío.</summary>
+    public string? AeTitle { get; init; }
+    /// <summary>Queued / Sending / Sent / Failed.</summary>
+    public required string Status { get; init; }
+    public int Attempts { get; init; }
+    public string? LastError { get; init; }
+    public DateTime? SentAt { get; init; }
+    public DateTime UpdatedAt { get; init; }
+    /// <summary>Último C-ECHO del par (nodo de origen, PACS); null si nunca se sondeó.</summary>
+    public bool? Reachable { get; init; }
 }
 
 /// <summary>Diagnostic report view for a study (sanitized content + links + PDF flag).</summary>
