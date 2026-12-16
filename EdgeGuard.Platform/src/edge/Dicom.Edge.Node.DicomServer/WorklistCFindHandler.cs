@@ -141,10 +141,9 @@ public sealed class WorklistCFindHandler(
         // would not appear again. This broke standard MWL usage where modalities
         // legitimately re-query the worklist multiple times per shift.
         //
-        // The correct state transition is: `pending` → `queried` (or `completed`)
-        // when the corresponding DICOM images arrive via C-STORE (matched by
-        // AccessionNumber). That transition is owned by the C-STORE handler /
-        // study completion pipeline, NOT by C-FIND.
+        // The state transition is `pending` → `completed`, matched by AccessionNumber,
+        // when the node marks the study Completed (StudyCompletionWatcherService via
+        // WorklistCompletion). It is owned by the completion pipeline, NOT by C-FIND.
         // ──────────────────────────────────────────────────────────────────
     }
 
