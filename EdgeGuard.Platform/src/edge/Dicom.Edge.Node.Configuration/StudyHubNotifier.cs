@@ -93,6 +93,7 @@ public sealed class StudyHubNotifier(
         string status,
         string? targetPacsAeTitle = null,
         string? error = null,
+        IReadOnlyList<PacsDestinationStatus>? destinations = null,
         CancellationToken ct = default)
     {
         var resolvedNodeId = string.IsNullOrEmpty(nodeId) ? hubClient.RegisteredNodeId : nodeId;
@@ -111,6 +112,7 @@ public sealed class StudyHubNotifier(
                 Status            = status,
                 TargetPacsAeTitle = targetPacsAeTitle,
                 Error             = error,
+                Destinations      = destinations,
             };
 
             var success = await hubClient.NotifyStudyPacsStatusAsync(request, ct);

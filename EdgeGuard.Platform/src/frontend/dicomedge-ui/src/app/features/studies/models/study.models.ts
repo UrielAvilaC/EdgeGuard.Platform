@@ -75,6 +75,27 @@ export interface StudyInfrastructure {
   sentToPacsAt: string | null;
   pacsSendAttempts: number;
   pacsSendLastError: string | null;
+  /** Una fila por PACS al que se envió el estudio (ADR-003). Vacía antes de la 1.6. */
+  destinations: StudyPacsDelivery[];
+  /** Destinos cuyo último intento falló, aunque el estudio haya llegado a otro PACS. */
+  failedDestinationCount: number;
+}
+
+export type StudyPacsDeliveryStatus = 'Queued' | 'Sending' | 'Sent' | 'Failed';
+
+export interface StudyPacsDelivery {
+  pacsId: string | null;
+  /** Nombre actual del PACS en el Hub; null si ya no existe. */
+  pacsName: string | null;
+  /** AE al momento del envío. */
+  aeTitle: string | null;
+  status: StudyPacsDeliveryStatus;
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+  updatedAt: string;
+  /** Último C-ECHO del par (nodo de origen, PACS); null si nunca se sondeó. */
+  reachable: boolean | null;
 }
 
 export interface StudyFilter extends BaseFilter {

@@ -28,7 +28,7 @@ El Hub registra **una entrega por cada par (estudio, PACS)** en la tabla nueva
 destino** en un campo opcional `Destinations` de `StudyPacsStatusNotifyRequest`.
 
 Cuando al menos un destino acepta el estudio, su estado agregado es **Enviado**. Los destinos
-fallidos se exponen como un **indicador** (`failedDestinations`), no como un estado aparte.
+fallidos se exponen como un **indicador** (`failedDestinationCount`), no como un estado aparte.
 
 ## Justificación
 
@@ -48,6 +48,11 @@ Alternativas descartadas:
   preguntas en una. El estado responde «¿llegó al PACS?», y en un parcial sí llegó; el indicador
   responde «¿falta algún destino?». Así el cambio queda acotado al detalle del estudio y a un
   distintivo en la lista.
+- **Reutilizar `pacs_send_audits`.** La tabla ya existe, pero nadie escribe en ella. Es un
+  historial por intento: una fila nueva cada vez, `PacsId` obligatorio, y pertenece al agregado
+  de PACS. Para saber el estado actual de cada destino habría que buscar el último intento por
+  par, y el estado del estudio dependería de un agregado ajeno. Además no admite el caso de un
+  nodo viejo, que solo manda el AE. Se deja como está; llenarla como historial es otra decisión.
 
 ## Implicaciones
 

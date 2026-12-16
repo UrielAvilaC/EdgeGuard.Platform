@@ -187,6 +187,34 @@ public sealed class StudyPacsStatusNotifyRequest
     /// <summary>Error message when <see cref="Status"/> is <c>Failed</c>.</summary>
     [StringLength(500)]
     public string? Error { get; init; }
+
+    /// <summary>
+    /// Resultado de cada destino (ADR-003). Opcional para que el Hub siga aceptando nodos
+    /// anteriores a la 1.6, que solo mandan <see cref="TargetPacsAeTitle"/> del principal.
+    /// </summary>
+    [MaxLength(64)]
+    public IReadOnlyList<PacsDestinationStatus>? Destinations { get; init; }
+}
+
+/// <summary>Estado del envío de un estudio a un PACS destino concreto.</summary>
+public sealed class PacsDestinationStatus
+{
+    /// <summary>Id del PACS tal como el Hub lo sincronizó al nodo.</summary>
+    [StringLength(50)]
+    public string? PacsId { get; init; }
+
+    [StringLength(16)]
+    public string? AeTitle { get; init; }
+
+    /// <summary>Uno de <c>Sending</c>, <c>SentToPacs</c> o <c>Failed</c>.</summary>
+    [Required, StringLength(32, MinimumLength = 1)]
+    public required string Status { get; init; }
+
+    /// <summary>Error de transporte o estado DICOM; nunca datos del paciente.</summary>
+    [StringLength(500)]
+    public string? Error { get; init; }
+
+    public DateTime? SentAt { get; init; }
 }
 
 public sealed class NodeHealthReportRequest

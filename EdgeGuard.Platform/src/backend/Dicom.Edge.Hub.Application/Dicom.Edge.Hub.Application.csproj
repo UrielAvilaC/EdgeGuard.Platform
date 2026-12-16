@@ -21,4 +21,10 @@
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- PacsDeliveryReportMapper se prueba directamente; queda internal para no ampliar
+         la superficie pública por una prueba. -->
+    <InternalsVisibleTo Include="Dicom.Edge.Hub.Tests" />
+  </ItemGroup>
+
 </Project>

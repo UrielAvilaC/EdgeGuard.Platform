@@ -49,11 +49,13 @@ public interface IStudyHubNotifier
     /// "Enviando a PACS" / "Enviado a PACS" / "Failed". Fire-and-forget safe — never throws.
     /// </summary>
     /// <param name="status">One of <c>Sending</c>, <c>SentToPacs</c> or <c>Failed</c> (matches <c>StudyStatus</c>).</param>
+    /// <param name="destinations">Resultado por destino (ADR-003); null solo si no hay destinos.</param>
     Task<bool> NotifyPacsSendStatusAsync(
         string nodeId,
         string studyInstanceUid,
         string status,
         string? targetPacsAeTitle = null,
         string? error = null,
+        IReadOnlyList<global::Dicom.Edge.Contracts.Hub.PacsDestinationStatus>? destinations = null,
         CancellationToken ct = default);
 }

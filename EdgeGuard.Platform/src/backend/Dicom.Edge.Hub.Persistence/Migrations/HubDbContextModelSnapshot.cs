@@ -2404,6 +2404,72 @@ namespace Dicom.Edge.Hub.Persistence.Migrations
                     b.ToTable("studies", (string)null);
                 });
 
+            modelBuilder.Entity("Dicom.Edge.Hub.Domain.Aggregates.Studies.StudyPacsDelivery", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("NodeId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("PacsAeTitle")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("pacs_ae_title");
+
+                    b.Property<string>("PacsId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("pacs_id");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StudyId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("study_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_study_pacs_deliveries");
+
+                    b.HasIndex("StudyId", "PacsId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_study_pacs_deliveries_study_pacs")
+                        .HasFilter("pacs_id IS NOT NULL");
+
+                    b.ToTable("study_pacs_deliveries", (string)null);
+                });
+
             modelBuilder.Entity("Dicom.Edge.Hub.Domain.Aggregates.Studies.StudySeries", b =>
                 {
                     b.Property<string>("Id")
@@ -2972,6 +3038,16 @@ namespace Dicom.Edge.Hub.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Dicom.Edge.Hub.Domain.Aggregates.Studies.StudyPacsDelivery", b =>
+                {
+                    b.HasOne("Dicom.Edge.Hub.Domain.Aggregates.Studies.Study", null)
+                        .WithMany("PacsDeliveries")
+                        .HasForeignKey("StudyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_study_pacs_deliveries_studies_study_id");
+                });
+
             modelBuilder.Entity("Dicom.Edge.Hub.Domain.Aggregates.Studies.StudySeries", b =>
                 {
                     b.HasOne("Dicom.Edge.Hub.Domain.Aggregates.Studies.Study", null)
@@ -3023,6 +3099,8 @@ namespace Dicom.Edge.Hub.Persistence.Migrations
 
             modelBuilder.Entity("Dicom.Edge.Hub.Domain.Aggregates.Studies.Study", b =>
                 {
+                    b.Navigation("PacsDeliveries");
+
                     b.Navigation("Series");
 
                     b.Navigation("StatusAudits");

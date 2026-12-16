@@ -12,6 +12,7 @@ public sealed class Study : AggregateRoot<string>, ISoftDeletable
 {
     private readonly List<StudySeries> _series = [];
     private readonly List<StudyStatusAudit> _statusAudits = [];
+    private readonly List<StudyPacsDelivery> _pacsDeliveries = [];
 
     // DICOM identifiers
     public DicomUid StudyInstanceUid { get; private set; } = default!;
@@ -100,6 +101,9 @@ public sealed class Study : AggregateRoot<string>, ISoftDeletable
 
     public IReadOnlyList<StudySeries> Series => _series.AsReadOnly();
     public IReadOnlyList<StudyStatusAudit> StatusAudits => _statusAudits.AsReadOnly();
+
+    /// <summary>Resultado del envío a cada PACS destino (ADR-003).</summary>
+    public IReadOnlyList<StudyPacsDelivery> PacsDeliveries => _pacsDeliveries.AsReadOnly();
 
     private Study() { }
 
@@ -294,24 +298,19 @@ public sealed class Study : AggregateRoot<string>, ISoftDeletable
     // These move PacsStatus only. Status stays on the clinical axis, so results arriving
     // after the study reached the PACS still advance it to WaitingForReport / Finalized.
 
-    public void MarkQueuedForPacs(string targetPacsId)
+    /// <summary>
+    /// Aplica el resultado que el nodo reporta para cada destino y recalcula
+    /// <see cref="PacsStatus"/> a partir del conjunto de entregas (ADR-003).
+    /// </summary>
+    public void ApplyPacsDeliveryReports(string? nodeId, IReadOnlyCollection<PacsDeliveryReport> reports)
     {
-        TargetPacsId = targetPacsId;
-        AdvancePacs(StudyPacsStatus.Queued, $"Queued for PACS {targetPacsId}");
-    }
+        if (reports.Count == 0)
+            throw new ArgumentException("At least one PACS delivery report is required.", nameof(reports));
 
-    public void MarkSendingToPacs()
-    {
-        PacsSendAttempts++;
-        AdvancePacs(StudyPacsStatus.Sending, $"Sending attempt {PacsSendAttempts}");
-    }
+        foreach (var report in reports)
+            GetOrAddDelivery(report.PacsId, report.PacsAeTitle).Apply(report, nodeId);
 
-    public void MarkSentToPacs()
-    {
-        SentToPacsAt = DateTime.UtcNow;
-        PacsSendLastError = null;
-        AdvancePacs(StudyPacsStatus.Sent, "Sent to PACS successfully");
-        AddDomainEvent(new StudySentToPacsEvent(Id, StudyInstanceUid.Value, TargetPacsId));
+        RecomputePacsStatus();
     }
 
     /// <summary>
@@ -319,13 +318,96 @@ public sealed class Study : AggregateRoot<string>, ISoftDeletable
     /// targeting only the PACS the operator chose. Independent of the clinical status, so a
     /// finalized study can be resent without losing that it is finalized.
     /// </summary>
+    /// <remarks>
+    /// Solo vuelven a la cola las entregas elegidas: las demás conservan su resultado, porque
+    /// reenviar a un PACS no deshace lo que pasó en los otros.
+    /// </remarks>
     public void MarkRequeuedManually(IReadOnlyList<string> targetPacsIds)
     {
-        TargetPacsId = string.Join(",", targetPacsIds);
+        foreach (var pacsId in targetPacsIds)
+            GetOrAddDelivery(pacsId, pacsAeTitle: null).Requeue();
+
+        // Antes guardaba los ids unidos por coma; la columna es de un solo valor y la
+        // pantalla terminaba mostrando el texto crudo. Ahora el detalle vive en las entregas.
+        TargetPacsId = targetPacsIds.FirstOrDefault() ?? TargetPacsId;
         PacsSendLastError = null;
         AdvancePacs(
             StudyPacsStatus.Queued,
             $"Manual resend requested to PACS: {string.Join(", ", targetPacsIds)}");
+    }
+
+    /// <summary>Destinos cuyo último intento falló, aunque el estudio haya llegado a otro PACS.</summary>
+    public int FailedPacsDeliveryCount =>
+        _pacsDeliveries.Count(d => d.Status == StudyPacsStatus.Failed);
+
+    private StudyPacsDelivery GetOrAddDelivery(string? pacsId, string? pacsAeTitle)
+    {
+        var delivery = _pacsDeliveries.FirstOrDefault(d => d.Matches(pacsId, pacsAeTitle));
+        if (delivery is not null)
+            return delivery;
+
+        delivery = StudyPacsDelivery.Create(Id, pacsId, pacsAeTitle);
+        _pacsDeliveries.Add(delivery);
+        return delivery;
+    }
+
+    /// <summary>
+    /// Deriva el estado de envío de las entregas. Lo que sigue en curso manda sobre lo
+    /// terminado: mientras un destino esté enviándose, el estudio no se da por enviado ni
+    /// por fallido. Terminado todo, basta un destino entregado para «Enviado»; los que
+    /// fallaron se exponen en <see cref="FailedPacsDeliveryCount"/>, no en el estado.
+    /// </summary>
+    private void RecomputePacsStatus()
+    {
+        var next =
+            _pacsDeliveries.Any(d => d.Status == StudyPacsStatus.Sending) ? StudyPacsStatus.Sending :
+            _pacsDeliveries.Any(d => d.Status == StudyPacsStatus.Queued) ? StudyPacsStatus.Queued :
+            _pacsDeliveries.Any(d => d.Status == StudyPacsStatus.Sent) ? StudyPacsStatus.Sent :
+            StudyPacsStatus.Failed;
+
+        var failedErrors = _pacsDeliveries
+            .Where(d => d.Status == StudyPacsStatus.Failed)
+            .Select(d => $"{d.PacsAeTitle ?? d.PacsId}: {d.LastError}")
+            .ToList();
+
+        switch (next)
+        {
+            case StudyPacsStatus.Sending:
+                if (PacsStatus != StudyPacsStatus.Sending)
+                {
+                    PacsSendAttempts++;
+                    AdvancePacs(next, $"Sending attempt {PacsSendAttempts}");
+                }
+                break;
+
+            case StudyPacsStatus.Queued:
+                if (PacsStatus != StudyPacsStatus.Queued)
+                    AdvancePacs(next, "Queued for PACS");
+                break;
+
+            case StudyPacsStatus.Sent:
+                var delivered = _pacsDeliveries.Where(d => d.Status == StudyPacsStatus.Sent).ToList();
+                SentToPacsAt = delivered.Max(d => d.SentAt) ?? DateTime.UtcNow;
+                TargetPacsId = delivered.Select(d => d.PacsId).FirstOrDefault(id => id is not null)
+                               ?? TargetPacsId;
+                PacsSendLastError = failedErrors.Count > 0 ? string.Join("; ", failedErrors) : null;
+
+                if (PacsStatus != StudyPacsStatus.Sent)
+                {
+                    AdvancePacs(next, failedErrors.Count > 0
+                        ? $"Sent to {delivered.Count} PACS, {failedErrors.Count} failed"
+                        : "Sent to PACS successfully");
+                    AddDomainEvent(new StudySentToPacsEvent(Id, StudyInstanceUid.Value, TargetPacsId));
+                }
+                break;
+
+            default:
+                if (PacsStatus != StudyPacsStatus.Failed)
+                    MarkFailed(string.Join("; ", failedErrors));
+                else
+                    PacsSendLastError = string.Join("; ", failedErrors);
+                break;
+        }
     }
 
     public void MarkFailed(string error)

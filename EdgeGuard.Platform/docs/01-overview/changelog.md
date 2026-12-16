@@ -7,6 +7,14 @@ All notable changes to EdgeGuard Platform are documented here. This file follows
 ## Unreleased
 
 ### feat
+- **«PACS Destino» muestra a qué PACS se envió cada estudio** ([ADR-003](../03-architecture/adr/ADR-003-registro-de-envio-por-destino-pacs.md)).
+  El Hub registra una entrega por cada par (estudio, PACS) en `study_pacs_deliveries`, y el
+  nodo reporta el resultado de cada destino en vez de solo el primero. El detalle del estudio
+  lista cada PACS con su estado y su error; si el estudio llegó a un PACS y falló en otro,
+  queda «Enviado» con el aviso «N de M fallaron». Los estudios anteriores muestran «Sin
+  registro de destino»: ese dato nunca se guardó. **Requiere migración** y actualizar el Hub
+  antes que los nodos; un nodo sin actualizar sigue funcionando y registra solo su PACS
+  principal.
 - **Equipment catalog & per-equipment MWL filtering** — Operators register, per Edge Node, which modality devices may connect (by calling AE title) and which modalities each one is allowed to see. The Edge Node now **rejects associations** from uncatalogued/disabled equipment and **filters the Modality Worklist per device** (by its allowed modality set ∩ scheduled station AE) instead of returning the whole worklist. Equipment is authored in the Hub (Node → Equipos), validated against a seeded modality reference catalog, and pushed to nodes via `POST /api/equipment/sync`. See [Equipment Catalog](../04-features/equipment-catalog.md).
 - **Modality reference catalog** — New global, auto-seeded `modalities` table (Hub + Edge) flagging image-level modalities as supported; only supported & active modalities may be assigned to equipment. Seeded idempotently from a shared source on startup.
 - **Equipment AE+IP enforcement & connection auditing** — When an equipment declares an IP address, the Edge Node enforces AE+IP on association (source host must match). Every equipment association decision — accepted or rejected (not registered / disabled / IP mismatch) — is persisted to the node's `dicom_associations` audit table.
