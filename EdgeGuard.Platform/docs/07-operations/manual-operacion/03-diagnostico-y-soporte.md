@@ -476,6 +476,55 @@ de imagenología es el del apartado 4.4 — con la diferencia de que ahí la cau
 era una configuración equivocada, y aquí es un cambio deliberado que nadie
 comunicó.
 
+### 4.14 La consola falla al guardar o asignar
+
+**Qué se ve:** la consola muestra un error genérico al guardar o al asignar algo
+—por ejemplo, al asignar un PACS a un nodo, o al editar o deshabilitar un
+servidor—. El resto funciona. El registro del Hub no dice nada, y el registro de
+IIS muestra esas peticiones `PUT` o `DELETE` con el código `405`.
+
+**Qué suele ser:** el servidor tiene la característica de Windows **WebDAV
+Publishing**. Su módulo en IIS se queda con las peticiones `PUT` y `DELETE` y
+responde `405` antes de que lleguen al Hub. Por eso el Hub no registra nada.
+
+Desde la versión 1.5.1, el Hub trae su propio `web.config`, que quita el módulo
+WebDAV **solo en el sitio del Hub**. El instalador lo despliega sin cambiarlo y
+lo comprueba en su verificación final.
+
+**Qué hacer:**
+
+1. Confirme el síntoma en el registro de IIS. Primero, dónde está:
+
+   ```powershell
+   Get-Website -Name EdgeGuard.Hub | Select-Object id, @{n='Carpeta';e={$_.logFile.directory}}
+   ```
+
+   Después busque las peticiones rechazadas en la subcarpeta `W3SVC<id>` (con la
+   configuración por defecto, `C:\inetpub\logs\LogFiles\W3SVC<id>`):
+
+   ```powershell
+   Select-String -Path "C:\inetpub\logs\LogFiles\W3SVC<id>\*.log" -Pattern '(PUT|DELETE) .* 405 '
+   ```
+
+2. Compruebe el `web.config` del Hub:
+
+   ```powershell
+   Select-String -Path C:\inetpub\EdgeGuard\Hub\web.config -Pattern 'WebDAV'
+   ```
+
+   Debe mostrar `<remove name="WebDAVModule" />` y `<remove name="WebDAV" />`.
+
+3. **Si no las muestra**, la versión instalada es anterior a la 1.5.1 o alguien
+   cambió el archivo. Actualice a la 1.5.1 o posterior, o vuelva a ejecutar el
+   instalador para reponerlo, como explica la guía *1. Instalación*.
+
+4. **Si las muestra y el error sigue**, escale con las líneas del registro de IIS
+   del punto 1.
+
+**Lo que no hay que hacer:** desinstalar WebDAV Publishing del servidor. Quitaría
+el síntoma, pero rompería cualquier otro sitio del mismo IIS que use WebDAV. La
+corrección va solo en el sitio del Hub.
+
 ---
 
 ## 5. Los registros y el Correlation ID
