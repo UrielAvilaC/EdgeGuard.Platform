@@ -539,6 +539,11 @@ Por defecto (`-Mode Auto`):
 > **No edite `appsettings.Production.json` a mano.** Cada actualización lo
 > reescribe. Lo que se edita es el `.psd1`.
 
+> **A la 1.6.0: actualice primero el Hub.** Un nodo 1.6.0 reporta al Hub el
+> resultado del envío a cada PACS destino, y un Hub anterior no lo registra.
+> Confirme con quien administra el Hub que ya está en la 1.6.0 antes de
+> actualizar los nodos.
+
 > **Si la etapa 05 avisa de «escrituras recientes sin consolidar»**, el nodo
 > tenía trabajo en curso. No se pierde nada —la cola vive en la base y sobrevive
 > al reinicio—, pero es mejor actualizar fuera del horario de estudios.

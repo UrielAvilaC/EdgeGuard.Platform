@@ -67,8 +67,8 @@ $Manuales = @(
         # excluir la portada del encabezado y el pie, así que se usa uno solo y
         # se carga en él la orientación: qué manual es y en qué página va.
         Footer    = 'EdgeGuard Platform &middot; Hub &middot; 1. Instalación'
-        Version   = '2.0'
-        IssueDate = '16 de diciembre de 2026'
+        Version   = '2.1'
+        IssueDate = '21 de diciembre de 2026'
         # El índice escrito a mano en el Markdown se retira: el PDF arma el suyo
         # con los encabezados reales, y así no puede quedarse desfasado.
         SkipSections = @('Índice')
@@ -126,8 +126,8 @@ $Manuales = @(
         Title     = 'Nodo EdgeGuard · 1. Instalación'
         Subtitle  = 'Instalación de un nodo EdgeGuard como servicio de Windows en el servidor de una sede, paso a paso y en el orden en que se ejecuta: antes de empezar, instalación, verificación y después de instalar. Al final, problemas, actualización y referencia.'
         Footer    = 'EdgeGuard Platform &middot; Nodo &middot; 1. Instalación'
-        Version   = '2.0'
-        IssueDate = '16 de diciembre de 2026'
+        Version   = '2.1'
+        IssueDate = '21 de diciembre de 2026'
         # El índice escrito a mano en el Markdown se retira: el PDF arma el suyo
         # con los encabezados reales, y así no puede quedarse desfasado.
         SkipSections = @('Índice')
