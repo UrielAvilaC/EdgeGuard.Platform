@@ -71,7 +71,11 @@ export class Sidebar implements OnInit {
   private readonly authStore = inject(AuthStore);
   private readonly api = inject(ApiClient);
 
-  protected readonly version = signal<string>('1.4.2');
+  // Sin valor de arranque: el número vive solo en <Version> de Directory.Build.props y
+  // llega por /api/info. Un literal aquí se quedó en 1.4.2 durante la 1.5.0 y la 1.5.1,
+  // porque el sellado no lo estampa; si /info falla, es mejor no mostrar versión que
+  // mostrar una falsa.
+  protected readonly version = signal<string>('');
 
   ngOnInit(): void {
     this.api.get<{ version?: string }>('/info').pipe(
