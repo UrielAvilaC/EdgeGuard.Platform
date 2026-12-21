@@ -1,35 +1,28 @@
 {
-    "version":  "1.5.1",
-    "commit":  "8be6627c08851aaf9be418455be94fc2efd05e47",
+    "version":  "1.6.0",
+    "commit":  "91ae9dd693fb063b50e8b54550c3d65fe0063dc2",
     "arbolLimpio":  true,
-    "sellado":  "2026-12-16T10:23:46.4604195-06:00",
-    "maquina":  "DESKTOP-KE049CN",
+    "sellado":  "2026-12-21T12:42:07.6583268-06:00",
+    "maquina":  "SMUAVILAC",
     "paquetes":  {
                      "Node":  {
-                                  "zip":  "edgeguard-node-1.5.1.zip",
+                                  "zip":  "edgeguard-node-1.6.0.zip",
                                   "hashes":  {
-                                                 "edgeguard-node-1.4.1.zip":  "61C10964833B248FA816623FD96759012440C73908B473BA36A6A2EBD09F33E9",
-                                                 "edgeguard-node-1.4.2.zip":  "762438EE47D8C59977BF2FF09DB2A86B11D69385B852C772305FFF2E17B6CA2F",
-                                                 "edgeguard-node-1.5.0.zip":  "858333309ABED3CB201AD920C5A23D6B78BB85E612DC66EE00F5160B7B63F887",
-                                                 "edgeguard-node-1.5.1.zip":  "26E028F5B9C43CFD1E2FD2F959E40420EC5E42A560E6A7CE4FB13E60E34E367D"
+                                                 "edgeguard-node-1.6.0.zip":  "4CAE520D8C06302C682A117AE77522489B9DF5A8267CA4B3FEE94EC1C718BFED"
                                              },
                                   "simbolos":  {
-                                                   "zip":  "edgeguard-node-1.5.1-simbolos.zip",
-                                                   "sha256":  "59E3DC35541E06645BF98A8AC620BCCA8DBEB38215873F53E7E2B8464D13E2D9"
+                                                   "zip":  "edgeguard-node-1.6.0-simbolos.zip",
+                                                   "sha256":  "C226606500BC6F0E8DF5C1C0E8632F951112A8E7E0FDCB7445AC224F8D3D8122"
                                                }
                               },
                      "Hub":  {
-                                 "zip":  "edgeguard-hub-1.5.1.zip",
+                                 "zip":  "edgeguard-hub-1.6.0.zip",
                                  "hashes":  {
-                                                "dotnet-hosting-10.0.11-win.exe":  "BE37354242659A50ED036ACE7049095B2B1DA91A3437EE64A17F1EF83695D171",
-                                                "edgeguard-hub-1.4.1.zip":  "CEC0A47954188EF0A8C96CDD022283ABCEE0754CF67283FAB4C2A748B163C67F",
-                                                "edgeguard-hub-1.4.2.zip":  "913EB456FBD81680F4FFC266E2F4DE1E1E52A21F13F70C3713710E31606C0F26",
-                                                "edgeguard-hub-1.5.0.zip":  "2F162D4164D9421EA7F7D4F8041FDFAD5A7FC2789D3C0E237010303B2C5FB2EB",
-                                                "edgeguard-hub-1.5.1.zip":  "079B2801C1DE84DB9BF652F1F856F913BB1243831FB40064F42B38EF4BC9835C"
+                                                "edgeguard-hub-1.6.0.zip":  "408D68FD987C04D0A3202C6533320584D4A1579D317B1BCB924F1B938C541216"
                                             },
                                  "simbolos":  {
-                                                  "zip":  "edgeguard-hub-1.5.1-simbolos.zip",
-                                                  "sha256":  "B933566D0C8BA250147E541721AF1FD05C30FE69E58C3D7CDBE1EEC6525FCB37"
+                                                  "zip":  "edgeguard-hub-1.6.0-simbolos.zip",
+                                                  "sha256":  "89AE3C6765B1C5166ADBFACF399E595C1A53544789976AFA6AE5501CD60ACD30"
                                               }
                              }
                  }
