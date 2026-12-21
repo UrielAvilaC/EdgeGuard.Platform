@@ -2,13 +2,13 @@
     "version":  "1.6.0",
     "commit":  "91ae9dd693fb063b50e8b54550c3d65fe0063dc2",
     "arbolLimpio":  true,
-    "sellado":  "2026-12-21T12:42:07.6583268-06:00",
+    "sellado":  "2026-12-21T13:05:42.6214497-06:00",
     "maquina":  "SMUAVILAC",
     "paquetes":  {
                      "Node":  {
                                   "zip":  "edgeguard-node-1.6.0.zip",
                                   "hashes":  {
-                                                 "edgeguard-node-1.6.0.zip":  "4CAE520D8C06302C682A117AE77522489B9DF5A8267CA4B3FEE94EC1C718BFED"
+                                                 "edgeguard-node-1.6.0.zip":  "12C2A11DD13C2332D652002F8E03CF3BCE91E0EEE5EE921C490D336B5DD91300"
                                              },
                                   "simbolos":  {
                                                    "zip":  "edgeguard-node-1.6.0-simbolos.zip",
@@ -18,7 +18,8 @@
                      "Hub":  {
                                  "zip":  "edgeguard-hub-1.6.0.zip",
                                  "hashes":  {
-                                                "edgeguard-hub-1.6.0.zip":  "408D68FD987C04D0A3202C6533320584D4A1579D317B1BCB924F1B938C541216"
+                                                "dotnet-hosting-10.0.16-win.exe":  "8C58EE3191A2772E2BCD56784C02F95C1166E029D483A727A4CE8E76CDC4DBF4",
+                                                "edgeguard-hub-1.6.0.zip":  "5F64F5AC7E1C4A38FE552DA715A97238F1BB33FD1D5B993598F41C0240BBAD79"
                                             },
                                  "simbolos":  {
                                                   "zip":  "edgeguard-hub-1.6.0-simbolos.zip",
