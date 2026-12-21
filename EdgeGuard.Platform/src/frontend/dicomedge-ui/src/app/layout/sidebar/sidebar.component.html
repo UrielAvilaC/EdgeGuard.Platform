@@ -40,6 +40,8 @@
       </div>
 
       <div class="sidebar-footer">
-        <div class="sidebar-version">v{{ version() }}</div>
+        @if (version()) {
+          <div class="sidebar-version">v{{ version() }}</div>
+        }
       </div>
     </nav>

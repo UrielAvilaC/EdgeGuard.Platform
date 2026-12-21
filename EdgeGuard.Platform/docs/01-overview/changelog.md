@@ -1,10 +1,22 @@
 # Changelog
 
-All notable changes to EdgeGuard Platform are documented here. This file follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions. Versions are tagged on the `main` branch; each release is accompanied by a GitHub Release with migration notes where applicable.
+All notable changes to EdgeGuard Platform are documented here. This file follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions. Versions are tagged on the `Production` branch; each release is accompanied by a GitHub Release with migration notes where applicable.
 
 ---
 
 ## Unreleased
+
+---
+
+## v1.6.0 — 2026-12-21
+
+> **Antes de actualizar: respaldo de la base del Hub, y el Hub antes que los nodos.** La
+> migración de esta versión solo agrega la tabla `study_pacs_deliveries`; no modifica ni borra
+> datos existentes. Un nodo que siga en la 1.5.1 funciona contra un Hub 1.6.0, pero solo
+> registra su PACS principal hasta que se actualice.
+
+Es menor y no parche porque cambia el esquema del Hub y el aviso que el nodo le manda al
+terminar un estudio ([ADR-003](../03-architecture/adr/ADR-003-registro-de-envio-por-destino-pacs.md)).
 
 ### feat
 - **«PACS Destino» muestra a qué PACS se envió cada estudio** ([ADR-003](../03-architecture/adr/ADR-003-registro-de-envio-por-destino-pacs.md)).
@@ -15,13 +27,6 @@ All notable changes to EdgeGuard Platform are documented here. This file follows
   registro de destino»: ese dato nunca se guardó. **Requiere migración** y actualizar el Hub
   antes que los nodos; un nodo sin actualizar sigue funcionando y registra solo su PACS
   principal.
-- **Equipment catalog & per-equipment MWL filtering** — Operators register, per Edge Node, which modality devices may connect (by calling AE title) and which modalities each one is allowed to see. The Edge Node now **rejects associations** from uncatalogued/disabled equipment and **filters the Modality Worklist per device** (by its allowed modality set ∩ scheduled station AE) instead of returning the whole worklist. Equipment is authored in the Hub (Node → Equipos), validated against a seeded modality reference catalog, and pushed to nodes via `POST /api/equipment/sync`. See [Equipment Catalog](../04-features/equipment-catalog.md).
-- **Modality reference catalog** — New global, auto-seeded `modalities` table (Hub + Edge) flagging image-level modalities as supported; only supported & active modalities may be assigned to equipment. Seeded idempotently from a shared source on startup.
-- **Equipment AE+IP enforcement & connection auditing** — When an equipment declares an IP address, the Edge Node enforces AE+IP on association (source host must match). Every equipment association decision — accepted or rejected (not registered / disabled / IP mismatch) — is persisted to the node's `dicom_associations` audit table.
-- **Equipment presence tracking (last-seen / online)** — The Edge Node passively records each equipment's most recent association and reports deltas to the Hub (`POST /api/edge/equipment-status`); the Hub persists `LastConnectionAt` and derives `IsOnline` at read time from a configurable window (`EquipmentPresence:OnlineWindowMinutes`, default 10). Surfaced on the node Equipment page ("En línea / Visto hace X / Nunca conectado"). No active polling — avoids false offline for SCU-only modalities.
-- **Unified durable outbox** — Node-sync pushes (config, rules, PACS, equipment) now flow through a durable `node_outbox_messages` store with at-least-once delivery, exponential backoff, dead-lettering and per-node lanes — replacing the in-memory `NodePushQueue` (lost on restart). It shares a single dispatcher skeleton (`OutboxDispatcherBase`) and an `outbox_topics` catalog (FK) with the existing notification outbox. A unified read view (`vw_outbox_activity`) powers a new **Outbox** monitoring page (REST `GET /api/outbox`, retry/dead-letter actions, live SignalR `OutboxEntryChanged`). See [Outbox unification plan](../10-remediation/unified-outbox-retention-masterplan.md).
-- **DB-driven retention, applied hot** — All data-retention policies live in `system_settings` (no appsettings); retention now reads `IOptionsMonitor` each cycle, so changing a retention setting applies without a restart. Adds per-outbox retention (`retention.notification_days`, `retention.node_outbox_days`).
-- **Live HL7 listener reconfiguration** — Changing `hl7.tcp_port` / `hl7.tcp_enabled` via the settings API now **reloads config and rebinds the listener on demand** (explicit restart, no host restart), with port validation and a confirmation response (`{ applied, port, running }`). Backed by a re-entrant `Hl7TcpListener` + `IRuntimeConfigReloader`.
 
 ### fixed
 - **La worklist seguía ofreciendo órdenes ya completadas** — En el nodo, una orden quedaba en
@@ -30,19 +35,10 @@ All notable changes to EdgeGuard Platform are documented here. This file follows
   orden. Ahora, cuando el nodo marca el estudio como completado, la orden con el mismo número
   de acceso pasa a `completed` en la misma transacción y deja de mostrarse. Un reenvío de la
   orden desde el HIS no la reabre. Sin migración: la columna `status` ya existía.
-- **System settings were never persisted** — `SystemSettingsService.SetAsync` (and `SeedDefaultsAsync`) updated the tracked entity but never committed (no `SaveChanges`/UnitOfWork), so changing any setting via the API/UI silently had no effect. Now commits via `IUnitOfWork`. *(Found during outbox/hot-reload end-to-end verification.)*
-
-### renamed
-- **WhatsApp → Notification (channel-agnostic parts)** — `WhatsAppAutoSendRule` → `NotificationAutoSendRule` (table `whatsapp_auto_send_rules` → `notification_auto_send_rules`); retention key `retention.whatsapp_notification_days` → `retention.notification_days`. Channel-specific WhatsApp artifacts (templates, sender, Twilio provider config) keep their names.
-
-### deprecated
-- **`ModalityConfiguration` (Edge) / `modality_configurations` table** — Superseded by the new `Equipment` entity and equipment catalog. The type is no longer referenced by application logic; the table is retained for now and will be dropped in a future migration (`DropModalityConfiguration`).
-- **`dicom.allowed_ae_titles`** — Retained only as a fallback used while a node's equipment catalog is empty (rollout safety). Once equipment is registered, the catalog is authoritative. Long-term removal is under review.
 
 ### migrations
-- Hub (`HubDbContext`): `AddModalityCatalog`, `AddNodeEquipment`.
-- Hub (`HubDbContext`): `RenameAutoSendRuleToNotification` (table + retention setting key), `AddOutboxTopics`, `AddNotificationTopicId` (column + FK + backfill), `AddNodeOutboxMessages`, `AddOutboxActivityView` (raw-SQL view). Topic catalog + new `system_settings` keys are runtime-seeded (no migration).
-- Edge (`EdgeNodeDbContext`): `AddModalityCatalog`, `AddEquipment` (auto-applied on node startup).
+- Hub (`HubDbContext`): `AddStudyPacsDeliveries` — Crea `study_pacs_deliveries`, una fila
+  por par (estudio, PACS) con su estado y su último error de transporte. Aditiva.
 
 ---
 
@@ -100,6 +96,37 @@ versión es única para la plataforma, pero no tiene cambios funcionales respect
   más reciente) y crea el índice único `ix_node_pacs_assignments_node_id_pacs_id`. Un par con
   una sola fila no se toca. **Irreversible.** La consolidación se verificó a mano en
   PostgreSQL; las pruebas automatizadas usan SQLite, que no ejecuta `DELETE … USING`.
+
+---
+
+## Antes de v1.5.0: cambios sin versión registrada
+
+> Se registraron en *Unreleased* y nunca se movieron a su versión. Ya estaban en la etiqueta
+> `v1.4.2`, así que salieron en la 1.4.2 o antes; el número exacto de cada uno no quedó anotado.
+
+### feat
+- **Equipment catalog & per-equipment MWL filtering** — Operators register, per Edge Node, which modality devices may connect (by calling AE title) and which modalities each one is allowed to see. The Edge Node now **rejects associations** from uncatalogued/disabled equipment and **filters the Modality Worklist per device** (by its allowed modality set ∩ scheduled station AE) instead of returning the whole worklist. Equipment is authored in the Hub (Node → Equipos), validated against a seeded modality reference catalog, and pushed to nodes via `POST /api/equipment/sync`. See [Equipment Catalog](../04-features/equipment-catalog.md).
+- **Modality reference catalog** — New global, auto-seeded `modalities` table (Hub + Edge) flagging image-level modalities as supported; only supported & active modalities may be assigned to equipment. Seeded idempotently from a shared source on startup.
+- **Equipment AE+IP enforcement & connection auditing** — When an equipment declares an IP address, the Edge Node enforces AE+IP on association (source host must match). Every equipment association decision — accepted or rejected (not registered / disabled / IP mismatch) — is persisted to the node's `dicom_associations` audit table.
+- **Equipment presence tracking (last-seen / online)** — The Edge Node passively records each equipment's most recent association and reports deltas to the Hub (`POST /api/edge/equipment-status`); the Hub persists `LastConnectionAt` and derives `IsOnline` at read time from a configurable window (`EquipmentPresence:OnlineWindowMinutes`, default 10). Surfaced on the node Equipment page ("En línea / Visto hace X / Nunca conectado"). No active polling — avoids false offline for SCU-only modalities.
+- **Unified durable outbox** — Node-sync pushes (config, rules, PACS, equipment) now flow through a durable `node_outbox_messages` store with at-least-once delivery, exponential backoff, dead-lettering and per-node lanes — replacing the in-memory `NodePushQueue` (lost on restart). It shares a single dispatcher skeleton (`OutboxDispatcherBase`) and an `outbox_topics` catalog (FK) with the existing notification outbox. A unified read view (`vw_outbox_activity`) powers a new **Outbox** monitoring page (REST `GET /api/outbox`, retry/dead-letter actions, live SignalR `OutboxEntryChanged`). See [Outbox unification plan](../10-remediation/unified-outbox-retention-masterplan.md).
+- **DB-driven retention, applied hot** — All data-retention policies live in `system_settings` (no appsettings); retention now reads `IOptionsMonitor` each cycle, so changing a retention setting applies without a restart. Adds per-outbox retention (`retention.notification_days`, `retention.node_outbox_days`).
+- **Live HL7 listener reconfiguration** — Changing `hl7.tcp_port` / `hl7.tcp_enabled` via the settings API now **reloads config and rebinds the listener on demand** (explicit restart, no host restart), with port validation and a confirmation response (`{ applied, port, running }`). Backed by a re-entrant `Hl7TcpListener` + `IRuntimeConfigReloader`.
+
+### fixed
+- **System settings were never persisted** — `SystemSettingsService.SetAsync` (and `SeedDefaultsAsync`) updated the tracked entity but never committed (no `SaveChanges`/UnitOfWork), so changing any setting via the API/UI silently had no effect. Now commits via `IUnitOfWork`. *(Found during outbox/hot-reload end-to-end verification.)*
+
+### renamed
+- **WhatsApp → Notification (channel-agnostic parts)** — `WhatsAppAutoSendRule` → `NotificationAutoSendRule` (table `whatsapp_auto_send_rules` → `notification_auto_send_rules`); retention key `retention.whatsapp_notification_days` → `retention.notification_days`. Channel-specific WhatsApp artifacts (templates, sender, Twilio provider config) keep their names.
+
+### deprecated
+- **`ModalityConfiguration` (Edge) / `modality_configurations` table** — Superseded by the new `Equipment` entity and equipment catalog. The type is no longer referenced by application logic; the table is retained for now and will be dropped in a future migration (`DropModalityConfiguration`).
+- **`dicom.allowed_ae_titles`** — Retained only as a fallback used while a node's equipment catalog is empty (rollout safety). Once equipment is registered, the catalog is authoritative. Long-term removal is under review.
+
+### migrations
+- Hub (`HubDbContext`): `AddModalityCatalog`, `AddNodeEquipment`.
+- Hub (`HubDbContext`): `RenameAutoSendRuleToNotification` (table + retention setting key), `AddOutboxTopics`, `AddNotificationTopicId` (column + FK + backfill), `AddNodeOutboxMessages`, `AddOutboxActivityView` (raw-SQL view). Topic catalog + new `system_settings` keys are runtime-seeded (no migration).
+- Edge (`EdgeNodeDbContext`): `AddModalityCatalog`, `AddEquipment` (auto-applied on node startup).
 
 ---
 

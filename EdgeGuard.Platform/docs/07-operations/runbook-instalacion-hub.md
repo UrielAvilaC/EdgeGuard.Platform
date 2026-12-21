@@ -783,11 +783,17 @@ segundos a que IIS suelte los archivos. Pida ventana de cambio.
 > resumen. Para no depender de eso, use una carpeta nueva o indique el paquete con
 > `-PackagePath`.
 
-> **De la 1.4.2 a la 1.4.3 o posterior:** en el primer arranque, el Hub elimina
+> **De la 1.4.2 a la 1.5.0 o posterior:** en el primer arranque, el Hub elimina
 > las asignaciones nodo–PACS duplicadas que dejaron versiones anteriores. Conserva
 > una por pareja y crea un índice que impide repetirlas. No toca nodos, PACS,
 > estudios ni auditoría, pero las filas eliminadas solo se recuperan con el
 > respaldo del punto 1.
+
+> **A la 1.6.0: primero el Hub, después los nodos.** En el primer arranque, el
+> Hub crea la tabla donde registra a qué PACS se envió cada estudio. No modifica
+> ni borra datos existentes. Mientras un nodo siga en una versión anterior,
+> funciona igual, pero el Hub solo registra el PACS principal de ese nodo. Los
+> estudios recibidos antes de actualizar aparecen como «Sin registro de destino».
 
 ### Volver a aplicar la configuración (Repair)
 
@@ -831,8 +837,8 @@ Start-WebAppPool -Name EdgeGuardHub
 > deshace esos cambios. Una versión anterior sobre una base ya actualizada puede
 > no funcionar. Coordine con el DBA antes de revertir.
 >
-> **Caso concreto: volver de la 1.4.3 a la 1.4.2.** La 1.4.2 crea una fila nueva
-> al reasignar un PACS, y el índice de la 1.4.3 la rechaza: reasignar daría
+> **Caso concreto: volver de la 1.5.0 o posterior a la 1.4.2.** La 1.4.2 crea una fila nueva
+> al reasignar un PACS, y el índice de la 1.5.0 la rechaza: reasignar daría
 > error. Para revertir, restaure **también** la base desde el respaldo del punto 1
 > de la actualización, no solo la aplicación.
 
