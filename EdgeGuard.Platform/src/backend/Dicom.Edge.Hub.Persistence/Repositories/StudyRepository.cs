@@ -19,12 +19,14 @@ public class StudyRepository : IStudyRepository
         await _context.Studies
             .Include(s => s.Series)
             .Include(s => s.StatusAudits)
+            .Include(s => s.PacsDeliveries)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
 
     public async Task<Study?> GetByStudyInstanceUidAsync(string studyInstanceUid, CancellationToken ct = default) =>
         await _context.Studies
             .Include(s => s.Series)
             .Include(s => s.StatusAudits)
+            .Include(s => s.PacsDeliveries)
             .FirstOrDefaultAsync(s => s.StudyInstanceUid.Value == studyInstanceUid, ct);
 
     public async Task<Study?> GetByAccessionNumberAsync(string accessionNumber, CancellationToken ct = default) =>

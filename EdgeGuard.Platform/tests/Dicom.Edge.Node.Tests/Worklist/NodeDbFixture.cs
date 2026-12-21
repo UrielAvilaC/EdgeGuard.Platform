@@ -58,6 +58,15 @@ internal class InertProxy : DispatchProxy
         if (type == typeof(void)) return null;
         if (type == typeof(Task)) return Task.CompletedTask;
         if (type == typeof(ValueTask)) return ValueTask.CompletedTask;
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
+        {
+            // Una tarea nula haría fallar el await del código bajo prueba por el doble, no
+            // por lo que se prueba.
+            var result = type.GetGenericArguments()[0];
+            var fallback = result.IsValueType ? Activator.CreateInstance(result) : null;
+            return typeof(Task).GetMethod(nameof(Task.FromResult))!
+                .MakeGenericMethod(result).Invoke(null, [fallback]);
+        }
         return type.IsValueType ? Activator.CreateInstance(type) : null;
     }
 }

@@ -211,14 +211,43 @@
                     <span class="truncate">{{ infra()?.sourceNodeName ?? infra()?.sourceAeTitle ?? s.sourceAeTitle ?? '—' }}</span>
                   </dd>
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                  <dt class="text-sm text-gray-500 dark:text-gray-400 shrink-0">PACS Destino</dt>
-                  <dd class="text-sm text-gray-900 dark:text-white flex items-center gap-2 min-w-0">
-                    @if (infra()?.targetPacsId || s.targetPacsId) {
-                      <span class="w-2 h-2 rounded-full shrink-0" [class]="pacsDotClass()"></span>
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <dt class="text-sm text-gray-500 dark:text-gray-400 shrink-0">PACS Destino</dt>
+                    @if (failedDestinations() > 0 && s.pacsStatus === 'Sent') {
+                      <span class="text-xs text-amber-600 dark:text-amber-400">
+                        {{ failedDestinations() }} de {{ pacsDestinations().length }} fallaron
+                      </span>
                     }
-                    <span class="truncate">{{ infra()?.targetPacsName ?? infra()?.targetPacsAeTitle ?? s.targetPacsId ?? '—' }}</span>
-                  </dd>
+                  </div>
+                  @if (pacsDestinations().length > 0) {
+                    <dd class="mt-2 space-y-2">
+                      @for (d of pacsDestinations(); track d.key) {
+                        <div class="text-sm">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-2 min-w-0 text-gray-900 dark:text-white">
+                              <span class="w-2 h-2 rounded-full shrink-0" [class]="d.dotClass"></span>
+                              <span class="truncate">{{ d.name }}</span>
+                              @if (d.aeTitle) {
+                                <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0">({{ d.aeTitle }})</span>
+                              }
+                              @if (d.removed) {
+                                <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0">· eliminado</span>
+                              }
+                            </span>
+                            <span class="text-xs shrink-0" [class]="d.statusClass">{{ d.statusLabel }}</span>
+                          </div>
+                          @if (d.error) {
+                            <div class="text-xs text-red-600 dark:text-red-400 break-words mt-0.5">{{ d.error }}</div>
+                          }
+                        </div>
+                      }
+                    </dd>
+                  } @else {
+                    <dd class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      {{ s.pacsStatus === 'NotQueued' ? '—' : 'Sin registro de destino' }}
+                    </dd>
+                  }
                 </div>
                 <div class="flex items-center justify-between">
                   <dt class="text-sm text-gray-500 dark:text-gray-400">Enviado a PACS</dt>

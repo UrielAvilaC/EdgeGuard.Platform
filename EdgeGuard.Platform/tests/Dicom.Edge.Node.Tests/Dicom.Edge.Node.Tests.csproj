@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/edge/Dicom.Edge.Node.Persistence/Dicom.Edge.Node.Persistence.csproj" />
+    <ProjectReference Include="../../src/edge/Dicom.Edge.Node.Processing/Dicom.Edge.Node.Processing.csproj" />
   </ItemGroup>
 
 </Project>

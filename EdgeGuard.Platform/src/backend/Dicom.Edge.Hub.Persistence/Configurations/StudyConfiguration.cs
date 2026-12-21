@@ -56,8 +56,14 @@ public class StudyConfiguration : IEntityTypeConfiguration<Study>
                .HasForeignKey(a => a.StudyId)
                .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(s => s.PacsDeliveries)
+               .WithOne()
+               .HasForeignKey(d => d.StudyId)
+               .OnDelete(DeleteBehavior.Cascade);
+
         builder.Navigation(s => s.Series).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(s => s.StatusAudits).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(s => s.PacsDeliveries).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // Patient link. No navigation property: Study and Patient are separate aggregates,
         // so the association is by id only. SetNull keeps studies alive if a patient row

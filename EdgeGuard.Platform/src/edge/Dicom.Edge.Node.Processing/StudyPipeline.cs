@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Dicom.Edge.Abstractions.Metrics;
 using Dicom.Edge.Abstractions.Monitoring;
 using Dicom.Edge.Abstractions.Storage;
+using Dicom.Edge.Contracts.Hub;
 using Dicom.Edge.Node.Queue;
 using Dicom.Edge.Node.Router;
 using Dicom.Edge.Node.Sender;
@@ -92,7 +93,8 @@ public sealed class StudyPipeline(
 
         if (destinations.Count > 0)
         {
-            // Primary destination AE for status display (Hub tracks a single send status).
+            // TargetPacsAeTitle sigue viajando para un Hub anterior a la 1.6, que solo
+            // entiende un destino; el Hub nuevo usa Destinations (ADR-003).
             var primaryAeTitle = destinations[0].AeTitle;
 
             // ── Enviando a PACS ────────────────────────────────────────────────
@@ -101,6 +103,9 @@ public sealed class StudyPipeline(
                 studyInstanceUid:  studyInstanceUid,
                 status:            "Sending",
                 targetPacsAeTitle: primaryAeTitle,
+                destinations:      destinations
+                    .Select(d => new PacsDestinationStatus { PacsId = d.Id, AeTitle = d.AeTitle, Status = "Sending" })
+                    .ToList(),
                 ct:                ct);
 
             var sendTasks = destinations.Select(async dest =>
@@ -118,18 +123,22 @@ public sealed class StudyPipeline(
                     errors.Add($"{dest.AeTitle}: {result.Error}");
                     metrics.RecordTransferCompleted(studyInstanceUid, result.Duration, false);
                 }
+
+                return ToDestinationStatus(dest, result);
             });
 
-            await Task.WhenAll(sendTasks);
+            var outcomes = await Task.WhenAll(sendTasks);
 
             // ── Enviado a PACS / Failed ────────────────────────────────────────
-            // Mark sent when at least one destination accepted the study; otherwise failed.
+            // El estado global (al menos uno aceptó) es para un Hub viejo; el nuevo deriva el
+            // suyo de Destinations y muestra aparte los destinos que fallaron.
             await hubNotifier.NotifyPacsSendStatusAsync(
                 nodeId:            string.Empty,
                 studyInstanceUid:  studyInstanceUid,
                 status:            sent > 0 ? "SentToPacs" : "Failed",
                 targetPacsAeTitle: primaryAeTitle,
-                error:             sent > 0 ? null : string.Join("; ", errors),
+                error:             sent > 0 ? null : Truncate(string.Join("; ", errors)),
+                destinations:      outcomes,
                 ct:                ct);
         }
         else
@@ -164,5 +173,17 @@ public sealed class StudyPipeline(
             Errors            = errors,
         };
     }
-}
 
+    /// <summary>El contrato acepta hasta 500 caracteres por error.</summary>
+    private static string Truncate(string value) => value.Length <= 500 ? value : value[..500];
+
+    private static PacsDestinationStatus ToDestinationStatus(PacsDestination dest, PacsSendResult result) =>
+        new()
+        {
+            PacsId = dest.Id,
+            AeTitle = dest.AeTitle,
+            Status = result.Success ? "SentToPacs" : "Failed",
+            Error = result.Success ? null : Truncate(result.Error ?? "PACS send failed"),
+            SentAt = result.Success ? DateTime.UtcNow : null,
+        };
+}
